@@ -1,0 +1,19 @@
+# Claude Code local files (personal, never versioned)
+CLAUDE.local.md
+.claude/settings.local.json
+
+# Rust
+target/
+**/*.rs.bk
+
+# Secrets
+.env*
+*.pem
+*.key
+
+# Editors / OS
+*.swp
+.DS_Store
+
+# Local benchmark output (published results go under docs/performance/results/)
+/bench-out/

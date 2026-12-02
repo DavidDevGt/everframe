@@ -1,0 +1,14 @@
+---
+paths:
+  - "BENCHMARKS.md"
+  - "docs/performance/**"
+  - "docs/compatibility/**"
+  - "crates/everframe-bench/**"
+  - "benchmarks/**"
+---
+- Results need: hardware (CPU, arch, RAM, OS), engine version + commit, scenario ID, backend, resolution, config/seed.
+- Protocol: release build, warm-up discarded, fixed window, >= 5 repetitions, report median and spread; vsync off for capacity.
+- Report frame time (ms) alongside FPS; 1% low = 99th percentile frame time as FPS.
+- Zero/placeholder values are never results. Publish negative results too.
+- Compatibility matrix: mark ✅ only with a build AND a functional test on that platform; emulation (QEMU) is not a performance measurement.
+- Result JSON carries a `schema` version.

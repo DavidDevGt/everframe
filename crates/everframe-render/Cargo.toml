@@ -1,0 +1,13 @@
+[package]
+name = "everframe-render"
+description = "Render commands and backend trait (proposed)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+everframe-math = { path = "../everframe-math" }

@@ -1,0 +1,14 @@
+---
+paths:
+  - "**/*.rs"
+  - "**/Cargo.toml"
+---
+- Workspace lints (root `Cargo.toml`) forbid `unsafe` and `unwrap`/`expect`; each crate opts in with `[lints] workspace = true`. A crate that truly needs `unsafe` must override this explicitly, with an ADR.
+- First line of every source file: `// SPDX-License-Identifier: MPL-2.0`.
+- No allocations in the per-frame path; reuse buffers. Measure before optimizing and attach data.
+- `unsafe`: minimal, isolated, `// SAFETY:` comment, scalar fallback + equivalence test for any SIMD path. Use `#![forbid(unsafe_code)]` in crates that don't need it.
+- No `unwrap()`/`expect()` in library code; errors must be actionable. Bad assets never panic.
+- New dependency = justification per `docs/architecture/dependencies.md` + `cargo deny check`; no network crates in the core; optional things behind Cargo features.
+- The software backend must implement every feature; GPU backends are optional features.
+- Simulation never reads the real clock; RNG is explicitly seeded.
+- Verify before finishing: `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test --workspace`.

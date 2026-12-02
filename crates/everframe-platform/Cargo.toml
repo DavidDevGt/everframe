@@ -1,0 +1,19 @@
+[package]
+name = "everframe-platform"
+description = "Window, keyboard and framebuffer presentation (minifb)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+everframe-core = { path = "../everframe-core" }
+everframe-render = { path = "../everframe-render" }
+minifb = { version = "0.28", default-features = false, features = ["x11"] }
+
+[features]
+# Native Wayland client (adds ~25 transitive crates). Off by default; X11/XWayland works without it.
+wayland = ["minifb/wayland"]

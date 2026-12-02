@@ -1,6 +1,6 @@
 [package]
 name = "everframe-core"
-description = "Loop, fixed timestep and lifecycle (proposed)"
+description = "Fixed timestep, input state, frame statistics, seeded RNG"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -8,7 +8,3 @@ publish.workspace = true
 
 [lints]
 workspace = true
-
-[dependencies]
-everframe-math = { path = "../everframe-math" }
-everframe-render = { path = "../everframe-render" }

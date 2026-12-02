@@ -1,6 +1,6 @@
 [package]
 name = "everframe-render"
-description = "Render commands and backend trait (proposed)"
+description = "Framebuffer, sprites and the CPU software renderer"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

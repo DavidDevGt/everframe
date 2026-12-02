@@ -1,0 +1,6 @@
+# Resource policy (CLAUDE.md): use at most ~50% of CPU. Dev machine has 16 cores -> 8.
+[build]
+jobs = 8
+
+[env]
+RUST_TEST_THREADS = "8"

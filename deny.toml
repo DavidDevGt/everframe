@@ -13,3 +13,12 @@ allow-wildcard-paths = true
 [sources]
 unknown-registry = "deny"
 unknown-git = "deny"
+
+[advisories]
+# `instant` (unmaintained) is pulled in by minifb ONLY under cfg(target_arch = "wasm32")
+# (verified with `cargo tree --target x86_64-unknown-linux-gnu -i instant` and the aarch64
+# equivalent: not present). Not in any shipped target. Revisit when adding a wasm32 target
+# or when minifb drops it. See docs/architecture/dependencies.md.
+ignore = [
+    { id = "RUSTSEC-2024-0384", reason = "unmaintained; wasm32-only transitive dependency of minifb, not built on Linux targets" },
+]

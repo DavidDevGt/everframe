@@ -3,12 +3,14 @@ resolver = "2"
 members = [
     "crates/everframe-math",
     "crates/everframe-render",
-    "crates/everframe-render-software",
     "crates/everframe-core",
+    "crates/everframe-assets",
+    "crates/everframe-platform",
+    "examples/first-world",
 ]
 
 [workspace.package]
-version = "0.0.0"
+version = "0.1.0"
 edition = "2021"
 license = "MPL-2.0"
 publish = false
@@ -25,3 +27,4 @@ expect_used = "deny"
 [profile.release]
 lto = "thin"
 codegen-units = 1
+debug = 1

@@ -21,7 +21,7 @@ If not, it probably doesn't belong in the core. For large changes, open an issue
 
 ## Workflow
 
-1. Fork and branch from `main`: `feat/…`, `fix/…`, `docs/…`.
+1. Fork and branch from `main`: `feat/…`, `fix/…`, `docs/…` (see [branching strategy](docs/contributing/branching.md); GitHub is canonical, Gitea is a fallback mirror).
 2. Set up your environment per [docs/contributing/development-setup.md](docs/contributing/development-setup.md).
 3. Implement with tests.
 4. Run `cargo fmt --all`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace`, `cargo build --workspace --release`.

@@ -42,5 +42,6 @@ CPU-first 2D runtime in Rust (working name). **Current state: documentation plus
 
 ## Git & security
 - No commits/pushes unless asked. No force-push, no `reset --hard`.
+- Follow [docs/contributing/branching.md](docs/contributing/branching.md): never commit to `main`; use a topic branch (`feat/`, `fix/`, `docs/`, `perf/`, `refactor/`, `adr/`) and squash-merge by PR. GitHub (`github`) is canonical; Gitea (`origin`) is a fallback mirror.
 - Never read or write `.env*`, keys or credentials. Don't send project/user details to external services.
 - Decoders are untrusted-input surfaces; `unsafe` needs `// SAFETY:` and review.

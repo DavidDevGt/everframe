@@ -11,7 +11,7 @@ Status: *proposed*. Trunk-based development with short-lived branches. Chosen be
 
 - Normal flow: merge on GitHub, then push the same `main` and tags to Gitea.
 - During a GitHub outage: maintainers may merge on Gitea. When GitHub returns, reconcile **before** any new work: fast-forward the side that is behind. Never force-push to resolve divergence; if histories diverged, resolve with a normal merge reviewed by a second maintainer.
-- Sync command: `git push github main --follow-tags && git push origin main --follow-tags`.
+- Sync command: `bash scripts/sync-mirror.sh`. It fetches both remotes, fast-forwards local `main` and pushes to whichever remote is behind (GitHub → Gitea normally, Gitea → GitHub after an outage). It needs a clean working tree, never force-pushes, and aborts if the two `main` branches diverged.
 - CI exists in both hosts (`.github/workflows/ci.yml`, `.gitea/workflows/ci.yml`); keep them in sync (see [CLAUDE.md](../../CLAUDE.md)).
 
 ## Branches

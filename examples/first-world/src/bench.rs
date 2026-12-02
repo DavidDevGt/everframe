@@ -1,11 +1,14 @@
 // SPDX-License-Identifier: MPL-2.0
 //! Scenario definitions, the deterministic autopilot and the benchmark runner.
+use crate::report::BenchResult;
 use crate::scene::{self, Assets, Controls, View, Workload, World};
-use everframe_core::{resident_memory_bytes, step_nanos_for, FrameStats, SystemInfo, VERSION};
+use everframe_core::{
+    peak_resident_memory_bytes, resident_memory_bytes, step_nanos_for, FrameStats, SystemInfo,
+    VERSION,
+};
 use everframe_platform::Window;
 use everframe_render::SoftwareRenderer;
 use std::error::Error;
-use std::fmt::Write as _;
 use std::time::Instant;
 
 /// Fixed simulation rate used by the demo and every benchmark.
@@ -96,11 +99,41 @@ pub struct BenchConfig {
     pub screenshot: Option<String>,
 }
 
-/// Runs a benchmark and returns the text report.
+/// Runs the benchmark `args.runs` times and prints text or JSON to stdout.
+pub fn run_many(args: &crate::cli::Args) -> Result<(), Box<dyn Error>> {
+    let cfg = args.bench_config();
+    let mut results = Vec::with_capacity(args.runs);
+    for _ in 0..args.runs {
+        results.push(run(&cfg)?);
+    }
+    if args.json {
+        print!("{}", crate::report::runs_to_json(&results));
+        return Ok(());
+    }
+    for (i, r) in results.iter().enumerate() {
+        println!(
+            "Everframe {VERSION} benchmark report (run {}/{})",
+            i + 1,
+            results.len()
+        );
+        print!("{}", r.to_text());
+    }
+    if results.len() > 1 {
+        let fps: Vec<f32> = results.iter().map(|r| r.avg_fps).collect();
+        println!(
+            "summary           : {} runs, median avg fps {:.1}",
+            results.len(),
+            crate::report::median(&fps).unwrap_or(f32::NAN)
+        );
+    }
+    Ok(())
+}
+
+/// Runs one benchmark and returns the measurements.
 ///
 /// Each iteration is one fixed simulation step plus one render (plus present
 /// when `windowed`), run back-to-back without a frame cap.
-pub fn run(cfg: &BenchConfig) -> Result<String, Box<dyn Error>> {
+pub fn run(cfg: &BenchConfig) -> Result<BenchResult, Box<dyn Error>> {
     let (w, h, scale) = *PRESETS
         .get(cfg.preset)
         .ok_or("resolution preset out of range")?;
@@ -142,7 +175,7 @@ pub fn run(cfg: &BenchConfig) -> Result<String, Box<dyn Error>> {
     }
     let mut stats = FrameStats::new(cfg.frames.max(1));
     let mut present_total = 0.0f64;
-    let allocs_before = heap_blocks();
+    let allocs_before = heap_counters();
     let started = Instant::now();
     for _ in 0..cfg.frames {
         let (frame, sim, render, present) = one_iteration(&mut world, &mut renderer, &mut window)?;
@@ -150,7 +183,7 @@ pub fn run(cfg: &BenchConfig) -> Result<String, Box<dyn Error>> {
         present_total += f64::from(present);
     }
     let wall = started.elapsed();
-    let allocs_after = heap_blocks();
+    let allocs_after = heap_counters();
     let rss = resident_memory_bytes();
 
     if let Some(path) = &cfg.screenshot {
@@ -158,139 +191,100 @@ pub fn run(cfg: &BenchConfig) -> Result<String, Box<dyn Error>> {
     }
 
     let sys = SystemInfo::collect();
-    let mut out = String::new();
-    let low = stats.one_percent_low_fps();
-    let line = |out: &mut String, k: &str, v: String| {
-        let _ = writeln!(out, "{k:<18}: {v}");
-    };
-    let _ = writeln!(out, "Everframe {VERSION} benchmark report");
-    line(&mut out, "scenario", cfg.scenario.name().to_string());
-    line(
-        &mut out,
-        "mode",
-        if cfg.windowed {
-            "windowed (present included, uncapped)"
-        } else {
-            "headless (no present)"
-        }
-        .to_string(),
-    );
-    line(
-        &mut out,
-        "build",
-        if cfg!(debug_assertions) {
-            "DEBUG (numbers not representative)"
-        } else {
-            "release"
-        }
-        .to_string(),
-    );
-    line(&mut out, "cpu", sys.cpu_model.clone());
-    line(
-        &mut out,
-        "arch / os",
-        format!("{} / {}", sys.arch, sys.os_detail),
-    );
-    line(
-        &mut out,
-        "logical cpus",
-        format!("{} (benchmark is single-threaded)", sys.logical_cpus),
-    );
-    line(
-        &mut out,
-        "total memory",
-        sys.total_memory_mib
-            .map_or("unknown".into(), |m| format!("{m} MiB")),
-    );
-    line(&mut out, "resolution", format!("{w}x{h} (x{scale})"));
-    line(
-        &mut out,
-        "workload",
-        format!(
-            "{} sprites, {} orbs (+ ambient fireflies), seed {}",
-            cfg.workload.critters, cfg.workload.orbs, cfg.seed
-        ),
-    );
-    line(
-        &mut out,
-        "frames",
-        format!(
-            "{} measured, {} warm-up, wall {:.2} s",
+    Ok(BenchResult {
+        engine_version: VERSION,
+        git_commit: env!("EVERFRAME_GIT_COMMIT"),
+        git_dirty: env!("EVERFRAME_GIT_DIRTY"),
+        release_build: !cfg!(debug_assertions),
+        cpu_model: sys.cpu_model,
+        arch: sys.arch,
+        os: sys.os_detail,
+        logical_cpus: sys.logical_cpus,
+        total_memory_mib: sys.total_memory_mib,
+        backend: "software",
+        windowed: cfg.windowed,
+        scenario: cfg.scenario.name(),
+        width: w,
+        height: h,
+        scale,
+        sprites: cfg.workload.critters,
+        orbs: cfg.workload.orbs,
+        seed: cfg.seed,
+        frames: cfg.frames,
+        warmup: cfg.warmup,
+        wall_s: wall.as_secs_f64(),
+        avg_fps: stats.avg_fps(),
+        one_percent_low_fps: stats.one_percent_low_fps(),
+        frame_ms_avg: stats.avg_frame_ms(),
+        frame_ms_max: stats.max_frame_ms(),
+        sim_ms_avg: stats.avg_sim_ms(),
+        render_ms_avg: stats.avg_render_ms(),
+        present_ms_avg: cfg
+            .windowed
+            .then(|| present_total / cfg.frames.max(1) as f64),
+        sprites_drawn_last_frame: renderer.stats().sprites_drawn,
+        framebuffer_bytes: renderer.framebuffer().byte_len(),
+        allocs_per_frame: per_frame(
             cfg.frames,
-            cfg.warmup,
-            wall.as_secs_f64()
+            allocs_before.map(|b| b.blocks),
+            allocs_after.map(|a| a.blocks),
         ),
-    );
-    line(&mut out, "avg fps", format!("{:.1}", stats.avg_fps()));
-    line(
-        &mut out,
-        "1% low fps",
-        low.map_or("n/a (<100 frames)".into(), |v| format!("{v:.1}")),
-    );
-    line(
-        &mut out,
-        "frame ms avg/max",
-        format!("{:.3} / {:.3}", stats.avg_frame_ms(), stats.max_frame_ms()),
-    );
-    line(&mut out, "sim ms avg", format!("{:.4}", stats.avg_sim_ms()));
-    line(
-        &mut out,
-        "render ms avg",
-        format!("{:.3}", stats.avg_render_ms()),
-    );
-    line(
-        &mut out,
-        "present ms avg",
-        if cfg.windowed {
-            format!("{:.3}", present_total / cfg.frames.max(1) as f64)
-        } else {
-            "n/a".into()
-        },
-    );
-    line(
-        &mut out,
-        "sprites/frame",
-        format!(
-            "{} (last frame, visible draw calls)",
-            renderer.stats().sprites_drawn
+        alloc_bytes_per_frame: per_frame(
+            cfg.frames,
+            allocs_before.map(|b| b.bytes),
+            allocs_after.map(|a| a.bytes),
         ),
-    );
-    line(
-        &mut out,
-        "framebuffer",
-        format!("{} KiB", renderer.framebuffer().byte_len() / 1024),
-    );
-    line(
-        &mut out,
-        "allocs/frame",
-        match (allocs_before, allocs_after) {
-            (Some(b), Some(a)) => format!(
-                "{:.3} (heap blocks allocated during measured frames)",
-                (a - b) as f64 / cfg.frames.max(1) as f64
-            ),
-            _ => "not measured (build with --features alloc-stats)".into(),
-        },
-    );
-    line(
-        &mut out,
-        "rss at end",
-        rss.map_or("unavailable".into(), |b| {
-            format!("{:.1} MiB", b as f64 / 1_048_576.0)
-        }),
-    );
-    Ok(out)
+        rss_end_bytes: rss,
+        peak_rss_bytes: peak_resident_memory_bytes(),
+        timer_overhead_ns: timer_overhead_ns(),
+    })
 }
 
-/// Total heap blocks allocated so far, when built with `--features alloc-stats`.
+/// `(after - before) / frames`, when both counters exist.
+fn per_frame(frames: usize, before: Option<u64>, after: Option<u64>) -> Option<f64> {
+    let (b, a) = (before?, after?);
+    Some(a.saturating_sub(b) as f64 / frames.max(1) as f64)
+}
+
+/// Cost of one `Instant::now()`, measured over many calls. The frame timing
+/// takes about four per frame, so this bounds the measurement overhead.
+fn timer_overhead_ns() -> f64 {
+    const N: u32 = 200_000;
+    let start = Instant::now();
+    let mut sink = start;
+    for _ in 0..N {
+        sink = Instant::now();
+    }
+    std::hint::black_box(sink);
+    start.elapsed().as_nanos() as f64 / f64::from(N)
+}
+
+/// Cumulative heap counters (blocks and bytes allocated so far).
+#[derive(Clone, Copy)]
+pub struct HeapCounters {
+    pub blocks: u64,
+    pub bytes: u64,
+}
+
+/// Heap counters, when built with `--features alloc-stats`.
 #[cfg(feature = "alloc-stats")]
-pub fn heap_blocks() -> Option<u64> {
-    Some(dhat::HeapStats::get().total_blocks)
+pub fn heap_counters() -> Option<HeapCounters> {
+    let s = dhat::HeapStats::get();
+    Some(HeapCounters {
+        blocks: s.total_blocks,
+        bytes: s.total_bytes,
+    })
 }
 
 /// Without the feature there is no allocation counter.
 #[cfg(not(feature = "alloc-stats"))]
-pub fn heap_blocks() -> Option<u64> {
+pub fn heap_counters() -> Option<HeapCounters> {
     None
+}
+
+/// Total heap blocks allocated so far (for the demo's allocation line).
+pub fn heap_blocks() -> Option<u64> {
+    heap_counters().map(|c| c.blocks)
 }
 
 /// Writes the framebuffer as a binary PPM (P6) file.
@@ -333,10 +327,14 @@ mod tests {
             windowed: false,
             screenshot: None,
         };
-        let report = run(&cfg)?;
-        assert!(report.contains("avg fps"));
-        assert!(report.contains("320x180"));
-        assert!(!report.contains("n/a (<100 frames)"));
+        let r = run(&cfg)?;
+        assert_eq!((r.width, r.height, r.frames), (320, 180, 120));
+        assert!(r.avg_fps > 0.0 && r.render_ms_avg > 0.0);
+        assert!(r.one_percent_low_fps.is_some());
+        assert_eq!(r.backend, "software");
+        assert!(r.timer_overhead_ns > 0.0);
+        let json = crate::report::runs_to_json(&[r]);
+        assert!(json.contains("\"scenario\":\"workload\""));
         Ok(())
     }
 }

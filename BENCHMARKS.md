@@ -35,26 +35,25 @@ Details in [docs/performance/methodology.md](docs/performance/methodology.md).
 
 ## Result format
 
+`first-world --bench <scenario> --json` prints one JSON document (`schema` 1; bump on any rename or removal):
+
 ```json
-{
-  "schema": 1,
-  "engine_version": "0.1.0",
-  "git_commit": "<hash>",
-  "scenario": "level2/tilemap-particles",
-  "backend": "software",
-  "resolution": [640, 360],
-  "hardware": { "cpu": "<model>", "arch": "aarch64", "cores": 4, "ram_mib": 1024, "os": "<os>", "gpu": "none" },
-  "config": { "tick_rate": 60, "vsync": false, "seed": 12345 },
-  "results": {
-    "fps_avg": 0, "fps_1pct_low": 0, "frame_ms_avg": 0,
-    "sim_ms_avg": 0, "render_ms_avg": 0,
-    "rss_peak_mib": 0, "allocs_per_frame": 0
-  },
-  "notes": ""
-}
+{"schema":1,
+ "runs":[{
+   "engine_version":"0.2.0-dev","git_commit":"<12 hex>","git_dirty":false,"release_build":true,
+   "cpu_model":"<model>","arch":"aarch64","os":"Linux <kernel>","logical_cpus":4,"total_memory_mib":416,
+   "backend":"software","mode":"headless","scenario":"workload",
+   "width":320,"height":180,"scale":1,"sprites":400,"orbs":200,"seed":1,
+   "frames":600,"warmup_frames":60,"wall_s":0.0,
+   "avg_fps":0,"one_percent_low_fps":null,"frame_ms_avg":0,"frame_ms_max":0,
+   "sim_ms_avg":0,"render_ms_avg":0,"present_ms_avg":null,
+   "sprites_drawn_last_frame":0,"framebuffer_bytes":0,
+   "allocs_per_frame":null,"alloc_bytes_per_frame":null,
+   "rss_end_bytes":0,"peak_rss_bytes":0,"timer_overhead_ns":0}],
+ "summary":{"runs":1,"avg_fps_median":0,"avg_fps_min":0,"avg_fps_max":0}}
 ```
 
-Zero values are placeholders, **not results**.
+The zeros above are **placeholders, not results**. `null` means "not measured / not applicable" (for example allocation counters without `--features alloc-stats`, or `1%` low with fewer than 100 frames). `peak_rss_bytes` is the whole process's `VmHWM` since start (libraries, window client, runtime): **not** memory allocated by the runtime. `alloc_bytes_per_frame` and `allocs_per_frame` come only from the `dhat` build, which slows timing; never mix its FPS with the normal build's. `timer_overhead_ns` is the cost of one `Instant::now()`; the frame timing performs about four per frame (measured 17 ns each on the dev PC, about 0.1 % of a 66 µs baseline frame). With `--runs N`, runs share one process, so `peak_rss_bytes` is cumulative; use separate processes if an isolated peak is needed.
 
 ## Reproducibility
 
@@ -175,13 +174,28 @@ Not measured in this refactor: energy, peak RSS, allocation *bytes*, anything on
 - Headless mode excludes presentation and window-system scaling; real demo frame time also includes those.
 - 1% low is computed over the 600 measured frames (6 slowest); it reflects scheduler noise on a desktop OS.
 - "Allocations per frame" is measured only with the optional `alloc-stats` build (`dhat`), not in the default binary used for the timing tables.
-- Peak RSS is not recorded; RSS at the end of the run is.
+- Peak RSS (`VmHWM`) and allocation bytes are recorded since 0.2-dev (the 0.1 tables above predate them).
 - The window title/overlay figures include the 60 FPS pacing sleep unless `--uncapped` is used.
+
+## Results: 0.2-dev regression check (x86_64 only)
+
+Purpose: show that the 0.2 changes (assets, input, report code) did not change rendering cost. Renderer and scene code are byte-identical to the baseline commit (`git diff` of `crates/everframe-render` and `scene.rs` is empty).
+
+- Hardware: AMD Ryzen 7 9800X3D (8C/16T), 60641 MiB, Linux 7.0.0-44-generic, governor `performance`, desktop session running. Not a low-power device.
+- Build: release (thin LTO, codegen-units 1), `rustc 1.99.1`, backend software, headless, 320x180, seed 1, 600 measured frames, 60 warm-up, single thread, `nice -n 10`, CPU use capped by the project policy (about half the cores idle).
+- Before: commit `209a4bb`, **1 run** per scenario. After: 0.2-dev working tree (based on `209a4bb`, uncommitted at measurement), **5 runs** per scenario, median.
+
+| Scenario | Before avg FPS (1 run) | After median avg FPS (5 runs, min–max) | After 1% low (5 runs) | After peak RSS | Allocs/frame (`alloc-stats`) |
+|---|---|---|---|---|---|
+| baseline | 15063.4 | 15268.4 (14934.3–15649.9) | 10222–13570 | 4.2 MiB | — |
+| workload (400 sprites, 200 orbs) | 3110.6 | 3115.6 (3102.2–3174.5) | 2020–2845 | 4.4 MiB | 0.000, 0.0 bytes |
+| stress (10000 sprites, 500 orbs) | 191.6 | 191.7 (190.7–192.3) | 145–156 | 4.6 MiB | — |
+
+Reading: differences (+1.4 %, +0.2 %, +0.05 %) are inside the 5-run spread of the baseline scenario (±2.4 %); **no regression detected**, no improvement claimed. Rendered images: the `--screenshot` baseline-scenario PPM has the identical SHA-256 before and after (`0dd45006…`); other scenes were not re-hashed because the code path is unchanged. This says nothing about ARM or low-power CPUs.
 
 ## To do
 
-- [ ] Define the final machine-readable result format (0.1 prints a human-readable text report; the JSON schema above is not implemented).
-- [ ] Add peak RSS measurement and allocation bytes; add allocations-per-frame to the machine-readable result.
-- [ ] Run on real low-power hardware (Raspberry Pi) and publish the result, even if it is bad.
+- [x] Machine-readable result format (`schema` 1), peak RSS and allocation bytes: implemented in 0.2-dev.
+- [ ] Run on real low-power hardware (Raspberry Pi Zero 2 W) with `scripts/bench-protocol.sh` and publish the result, even if it is bad. **Pending hardware access.**
 - [ ] Choose an initial set of physical hardware.
 - [ ] Define the energy-measurement method (RAPL, USB meter, etc.).

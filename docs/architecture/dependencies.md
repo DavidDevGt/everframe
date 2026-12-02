@@ -41,6 +41,21 @@ The number of direct and transitive dependencies per release is published as a t
 
 `cargo deny` (licenses, sources, duplicates), `cargo audit` (vulnerabilities), `cargo tree` and `cargo bloat` (size).
 
+## Dependencies in 0.2-dev
+
+Direct third-party dependencies: **two** at run time (`minifb` in `everframe-platform`, `png` in `everframe-assets`) and one optional measurement tool (`dhat`). `cargo tree --workspace -e normal` lists **16 external crate versions** (15 crates, `miniz_oxide` twice) in the normal dependency tree (0.1: 5). Licenses and advisories pass `cargo deny check`; `cargo machete` reports no unused dependency. Dev-only: the `png` encoder is used by the asset tests to build fixtures (same crate, no extra dependency); `scripts/gen-demo-assets.py` uses only the Python standard library.
+
+### Dependency: png 0.18.1 (`default-features = false`)
+- Why it is needed: decode PNG files (MVP-009, AST-001/004/005/007). See [ADR-0010](decisions/0010-png-decoding-with-png-crate.md).
+- Alternatives considered (including in-house): `image` (too large), C bindings (ARM cross-compile friction), QOI (not the required format), an in-house decoder (forbidden by the 0.2 brief; security liability).
+- License: MIT OR Apache-2.0.
+- Last release / activity: <TBD: check crates.io before release>.
+- Transitive dependencies added (normal build): `bitflags` 2.13.2, `crc32fast` 1.5.6 (+ `cfg-if`), `fdeflate` 0.3.7 (+ `simd-adler32`), `flate2` 1.1.11 (+ `miniz_oxide` 0.9.1 and `adler2`), and `miniz_oxide` 0.8.9 directly, so two `miniz_oxide` versions coexist. `zlib-rs` appears in `Cargo.lock` only because `flate2` declares it optionally; it is not compiled.
+- Impact on binary size / build time: stripped x86_64 demo binary 637,656 → 1,162,312 bytes (measured; includes all other 0.2 changes, not only `png`). Build time not measured.
+- Memory: the decoder is configured with a byte limit; `everframe-assets` checks the header against `Limits` (4096 per side, 4 Mpixel, 16 MiB file) before allocating; transient decode buffer is one raw frame plus the final `u32` pixels. Not measured on ARM.
+- Verified on ARM64: **cross-compiled only**; not executed.
+- Plan if it stops being maintained: the public API (`decode_png`, `ImageStore`) hides the crate; swap the decoder inside `image.rs`.
+
 ## Dependencies in 0.1
 
 Direct third-party dependency: **one** (`minifb`), used only by `everframe-platform`. Dev-machine build for Linux x86_64 and aarch64: 5 external crates in the normal dependency tree. Licenses reviewed with `cargo deny check` and `cargo metadata`.

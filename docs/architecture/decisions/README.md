@@ -14,4 +14,6 @@ Every relevant technical decision is recorded as a numbered ADR, immutable once 
 | [0008](0008-framebuffer-pixel-format.md) | Framebuffer pixel format is `0xAARRGGBB` in a `u32` | Proposed (implemented in 0.1) |
 | [0009](0009-immediate-drawing-and-crate-layout-0-1.md) | Immediate drawing API and a smaller crate layout for 0.1 | Proposed (implemented in 0.1) |
 
+| [0010](0010-png-decoding-with-png-crate.md) | PNG decoding with the `png` crate | Proposed (implemented in 0.2-dev) |
+
 Statuses: Proposed · Pending · Accepted · Rejected · Superseded.

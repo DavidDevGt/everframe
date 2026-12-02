@@ -4,6 +4,21 @@ Based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning wi
 
 ## [Unreleased]
 
+### Added — 0.2 "Real Hardware" (in progress, not released; physical ARM64 run still pending)
+- `everframe-assets`: PNG decoding (`decode_png`) with `Limits` checked from the header before allocation; `ImageStore` with canonical-path de-duplication, reference-counted `release` and generation-checked `ImageHandle`; typed `AssetError`. New dependency `png` 0.18, external crate versions 5 → 16 ([ADR-0010](docs/architecture/decisions/0010-png-decoding-with-png-crate.md)).
+- `everframe-core`: `Mouse`/`MouseButton`, `WindowTracker`/`WindowEvents`, `Input::release_all`/`clear_edges`, `peak_resident_memory_bytes`. `everframe-platform`: `Window::poll` (keyboard + mouse in framebuffer pixels + resize/focus/close), `window_to_framebuffer`, `size`, `focused`, `set_cursor_visible`.
+- `first-world`: PNG cursor and click-spawned animated bursts (`assets/`, CC0), window/mouse lines in the F1 overlay, `--assets`, `--log-events`, `--runs`, `--json`; benchmark result record with commit, dirty flag, peak RSS, allocation blocks and bytes, timer overhead; `build.rs` embeds the git commit.
+- Scripts: `scripts/bench-protocol.sh`, `scripts/xvfb-functional-test.py`, `scripts/gen-demo-assets.py`.
+- Docs: compatibility matrix with six distinct states, ADR-0010, [P1 evaluation](docs/product/p1-evaluation-0.2.md), 0.2 scope and acceptance in [mvp.md](docs/product/mvp.md), regression check in BENCHMARKS.md.
+
+### Changed
+- `Window::poll_input` replaced by `Window::poll` (breaking, pre-release). Workspace version is `0.2.0-dev`.
+- Bench output: `--bench` text report is built from the same record as the JSON and gains commit, backend, peak RSS and alloc-bytes lines.
+
+### Verified (x86_64 only)
+- 98 tests pass (1 ignored); fmt, clippy `-D warnings` (all features), deny, machete clean. Throughput within noise of the 0.1 baseline (BENCHMARKS.md); 0 allocations per frame in the workload scenario. Windowed test on a virtual display (Xvfb + openbox): click, resize, focus loss/regain, Esc.
+- **Not verified:** any execution on ARM64 or Raspberry Pi; physical X session; Wayland.
+
 ### Added
 - PRD v1.0 and foundational documentation (2026-12-02): README, Social Contract, governance, security, architecture, initial ADRs, benchmark methodology, empty compatibility matrix, guides and glossary.
 - MPL-2.0 license text under `LICENSES/`.

@@ -19,6 +19,15 @@ Applications query a consistent state regardless of the physical device:
 | Gamepad | P0 where the platform allows |
 | Touch | Expansion |
 
+## What 0.2-dev implements
+
+- Keyboard: 13 keys, held state plus **latched press edges** (`Input`). No release edge.
+- Mouse (`Mouse`): position **in framebuffer pixels** (`None` outside the window or over the letterbox bars; the platform undoes the aspect-preserving scaling with `window_to_framebuffer`), three buttons with held state and latched edges. No wheel.
+- Window events (`WindowEvents` from `WindowTracker`): resize (new size), focus changed, close. `minifb` exposes state, not an event queue, so changes are detected by comparing consecutive polls (once per frame).
+- Focus policy: while unfocused, all keys and buttons read as up and the cursor as outside (the key-up would never arrive). When focus returns, keys still held stay held but do **not** produce new press edges; the demo also resets the timestep so there is no catch-up.
+- **Gamepad: not available.** `minifb` 0.28 offers no joystick API. Supporting it means another layer (for example evdev on Linux, a new dependency) and a device to test it; deferred, see [P1 evaluation](../product/p1-evaluation-0.2.md). Touch and wheel: not implemented.
+- Verified on a virtual display (Xvfb + openbox) only: [compatibility](../compatibility/README.md).
+
 ## Platform layer
 
 Responsible for: creating the window, receiving events, presenting the framebuffer, providing monotonic time and (optionally) audio.

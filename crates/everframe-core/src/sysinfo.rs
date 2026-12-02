@@ -11,6 +11,14 @@ pub fn resident_memory_bytes() -> Option<u64> {
     parse_kb_field(&status, "VmRSS:").map(|kb| kb * 1024)
 }
 
+/// Peak resident set size of this process in bytes (`VmHWM`), the high-water
+/// mark since process start. Like [`resident_memory_bytes`] it is the OS's view
+/// of the whole process, **not** memory allocated by the runtime.
+pub fn peak_resident_memory_bytes() -> Option<u64> {
+    let status = fs::read_to_string("/proc/self/status").ok()?;
+    parse_kb_field(&status, "VmHWM:").map(|kb| kb * 1024)
+}
+
 fn parse_kb_field(text: &str, key: &str) -> Option<u64> {
     text.lines()
         .find_map(|l| l.strip_prefix(key))
@@ -86,5 +94,7 @@ mod tests {
     #[test]
     fn rss_available_on_linux() {
         assert!(resident_memory_bytes().is_some_and(|b| b > 0));
+        let current = resident_memory_bytes();
+        assert!(peak_resident_memory_bytes() >= current); // peak read second: it can only have grown
     }
 }

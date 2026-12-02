@@ -15,6 +15,8 @@ Deliverables: software renderer, sprites, transparency, input, fixed timestep, r
 Deliverables: x86_64 build, ARM64 build, Raspberry Pi tests, memory profiling, public benchmarks, documented limitations.
 **Exit:** a verifiable compatibility matrix.
 
+*Status (2026-12-02):* Runtime 0.2 "Real Hardware" is **in progress**; scope and acceptance in [mvp.md](mvp.md#everframe-runtime-02--real-hardware-in-progress), candidate features in [p1-evaluation-0.2.md](p1-evaluation-0.2.md). Software side done on x86_64; the physical ARM64 run is pending hardware.
+
 ## Phase 3 — Performance and maturity
 **Goal:** optimize based on data.
 Deliverables: batching, compositing optimization, memory profiles, extended benchmarks, scaling improvements, optional graphics backend if measurements justify it.

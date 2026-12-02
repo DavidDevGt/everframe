@@ -41,6 +41,7 @@ Requirements: Rust (stable, via `rust-toolchain.toml`), Linux with an X server (
 cargo run --release -p first-world                  # interactive demo
 cargo run --release -p first-world -- --overlay     # with the diagnostics overlay
 cargo run --release -p first-world -- --bench workload --res 2   # headless benchmark
+cargo run --release -p first-world -- --bench workload --runs 5 --json   # machine-readable result
 cargo run --release -p first-world -- --help
 ```
 
@@ -48,18 +49,23 @@ cargo run --release -p first-world -- --help
 |---|---|
 | A / D or ← / → | Move |
 | Space (or W / ↑) | Jump |
+| Mouse click | Spawn an animated burst (PNG spritesheet) at the cursor |
 | F1 | Show / hide diagnostics |
 | F2 | Cycle internal resolution: 320×180 → 640×360 → 960×540 |
 | P | Pause |
 | Esc | Quit |
 
+### 0.2 "Real Hardware" (in progress)
+
+Added on the working branch: PNG loading with limits and a shared, reference-counted `ImageStore`; mouse, resize, focus and close handling; JSON benchmark results with commit, peak RSS and allocation counters; compatibility matrix with distinct states. **Not done: running on a physical ARM64 device (Raspberry Pi Zero 2 W)**; ARM64 is still only cross-compiled. 0.2 is not complete until that is done; see [mvp.md](docs/product/mvp.md#everframe-runtime-02--real-hardware-in-progress).
+
 ### Implemented in 0.1
 
-Own framebuffer (`0xAARRGGBB`, [ADR-0008](docs/architecture/decisions/0008-framebuffer-pixel-format.md)); software renderer with clear, rectangles, sprite blit, alpha blending, clipping, nearest-neighbour scaling (with horizontal flip), spritesheet regions, rotation and bitmap text; fixed-timestep loop (60 Hz) with clamped frame time; keyboard input; spritesheet animation; procedural original art (no external assets); diagnostics overlay; three benchmark scenarios; 71 automated tests (plus an ignored micro-benchmark).
+Own framebuffer (`0xAARRGGBB`, [ADR-0008](docs/architecture/decisions/0008-framebuffer-pixel-format.md)); software renderer with clear, rectangles, sprite blit, alpha blending, clipping, nearest-neighbour scaling (with horizontal flip), spritesheet regions, rotation and bitmap text; fixed-timestep loop (60 Hz) with clamped frame time; keyboard input; spritesheet animation; procedural original art; diagnostics overlay; three benchmark scenarios. Since 0.2-dev: 98 automated tests (plus an ignored micro-benchmark).
 
 ### Not implemented yet
 
-Audio · image-file loading (PNG etc.) · gamepad/touch · SIMD or multithreading (none was justified by a measurement) · dirty rectangles · render-command layer ([ADR-0007](docs/architecture/decisions/0007-render-commands.md)) · Windows/macOS/Android · execution on ARM64 hardware.
+Audio · gamepad (not available through `minifb`) · touch · image formats other than PNG · SIMD or multithreading (none was justified by a measurement) · dirty rectangles · render-command layer ([ADR-0007](docs/architecture/decisions/0007-render-commands.md)) · Windows/macOS/Android · execution on ARM64 hardware.
 
 ## Documentation
 
@@ -67,7 +73,8 @@ Audio · image-file loading (PNG etc.) · gamepad/touch · SIMD or multithreadin
 |---|---|
 | [docs/product/PRD.md](docs/product/PRD.md) | Full product requirements |
 | [docs/product/requirements.md](docs/product/requirements.md) | Requirements with IDs |
-| [docs/product/mvp.md](docs/product/mvp.md) | MVP 0.1.0 scope and acceptance |
+| [docs/product/mvp.md](docs/product/mvp.md) | MVP 0.1.0 and 0.2 scope and acceptance |
+| [docs/product/p1-evaluation-0.2.md](docs/product/p1-evaluation-0.2.md) | Which post-core features were deferred and why |
 | [docs/product/roadmap.md](docs/product/roadmap.md) | Phases 0–5 |
 | [docs/product/users.md](docs/product/users.md) | Users and use cases |
 | [docs/product/risks.md](docs/product/risks.md) | Risks and mitigations |

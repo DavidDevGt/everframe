@@ -26,6 +26,10 @@
 - Per-category breakdown with the instrumented allocator (separate run: instrumentation alters timings).
 - Allocations per frame with the instrumented allocator, in steady state.
 
+## Official protocol script
+
+`scripts/bench-protocol.sh [binary] [out-dir]` runs on the measured machine: baseline, workload and stress, `RUNS` (default 5) repetitions each, `FRAMES` (default 1200; stress 1/4 of that) after `WARMUP` (default 120) frames, writing `<scenario>.json` plus `environment.txt` (kernel, model, memory, governor and frequency, temperature, Raspberry Pi throttling flags before and after, binary SHA-256). It only reads `/proc` and `/sys` and writes inside the output directory. Short CI-style runs are smoke tests, not results.
+
 ## Separate component measurement
 
 Simulation, command emission, backend execution, scaling and presentation are measured separately to find bottlenecks.

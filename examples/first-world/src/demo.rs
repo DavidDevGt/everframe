@@ -3,8 +3,11 @@
 use crate::bench::{self, PRESETS, SIM_HZ, STEP_NS, WINDOW_SIZE};
 use crate::cli::Args;
 use crate::overlay::{Diag, Overlay};
+use crate::playground::{self, Playground};
 use crate::scene::{self, Assets, Controls, View, World};
-use everframe_core::{resident_memory_bytes, FixedTimestep, FrameStats, Input, Key};
+use everframe_core::{
+    resident_memory_bytes, FixedTimestep, FrameStats, Input, Key, Mouse, MouseButton, WindowEvents,
+};
 use everframe_platform::Window;
 use everframe_render::SoftwareRenderer;
 use std::error::Error;
@@ -46,6 +49,12 @@ struct Demo {
     renderer: SoftwareRenderer,
     window: Window,
     input: Input,
+    mouse: Mouse,
+    playground: Playground,
+    win_size: (u32, u32),
+    focused: bool,
+    cursor_hidden: bool,
+    log_events: bool,
     timestep: FixedTimestep,
     stats: FrameStats,
     overlay: Overlay,
@@ -62,12 +71,21 @@ impl Demo {
         let (w, h, scale) = *PRESETS
             .get(preset)
             .ok_or("resolution preset out of range")?;
+        let playground = Playground::load(&playground::assets_dir(args.assets.as_deref()))
+            .map_err(|e| format!("{e}\n(use --assets <DIR> to point at the demo assets)"))?;
+        let window = Window::new("Everframe - The First World", WINDOW_SIZE.0, WINDOW_SIZE.1)?;
         Ok(Self {
+            win_size: window.size(),
+            focused: window.focused(),
+            window,
+            playground,
+            mouse: Mouse::new(),
+            cursor_hidden: false,
+            log_events: args.log_events,
             world: World::new(args.seed, bench::Scenario::Baseline.workload()),
             assets: Assets::generate()?,
             view: View::new(w, h, scale)?,
             renderer: SoftwareRenderer::new(w, h)?,
-            window: Window::new("Everframe - The First World", WINDOW_SIZE.0, WINDOW_SIZE.1)?,
             input: Input::new(),
             timestep: FixedTimestep::new(SIM_HZ),
             stats: FrameStats::new(240),
@@ -92,6 +110,14 @@ impl Demo {
             self.paused = !self.paused;
             self.timestep.reset(); // do not "catch up" after a pause
         }
+        if self.mouse.take_pressed(MouseButton::Left) {
+            if let Some((x, y)) = self.mouse.position() {
+                self.playground.spawn(x, y);
+                if self.log_events {
+                    eprintln!("event: click {x},{y}");
+                }
+            }
+        }
         if self.input.take_pressed(Key::F2) {
             self.preset = (self.preset + 1) % PRESETS.len();
             let (w, h, scale) = PRESETS[self.preset];
@@ -99,6 +125,35 @@ impl Demo {
             self.view = View::new(w, h, scale)?;
         }
         Ok(true)
+    }
+
+    /// Reacts to window changes. Resize needs nothing (the platform rescales the
+    /// picture); a regained focus must not trigger catch-up simulation.
+    fn handle_window_events(&mut self, ev: WindowEvents) {
+        if let Some(size) = ev.resized {
+            self.win_size = size;
+            if self.log_events {
+                eprintln!("event: resize {}x{}", size.0, size.1);
+            }
+        }
+        if let Some(focused) = ev.focus_changed {
+            self.focused = focused;
+            self.timestep.reset();
+            if self.log_events {
+                let held = Key::ALL.iter().filter(|&&k| self.input.down(k)).count();
+                let state = if focused { "gained" } else { "lost" };
+                eprintln!("event: focus {state} (keys held as seen by the game: {held})");
+            }
+        }
+        if ev.close_requested && self.log_events {
+            eprintln!("event: close");
+        }
+        // Our reticle replaces the system cursor while the pointer is over the picture.
+        let over_picture = self.mouse.position().is_some();
+        if over_picture != self.cursor_hidden {
+            self.window.set_cursor_visible(!over_picture);
+            self.cursor_hidden = over_picture;
+        }
     }
 
     /// Runs the fixed steps owed for `frame_dt` of real time; returns the CPU time spent.
@@ -114,6 +169,7 @@ impl Demo {
             // several steps cannot jump twice.
             let controls = controls_from(&mut self.input, n == 0);
             self.world.step(controls, STEP_NS);
+            self.playground.step(STEP_NS);
         }
         started.elapsed().as_secs_f32() * 1000.0
     }
@@ -122,6 +178,8 @@ impl Demo {
     fn render(&mut self) -> Result<f32, Box<dyn Error>> {
         let started = Instant::now();
         scene::render(&self.world, &self.assets, &self.view, &mut self.renderer)?;
+        self.playground
+            .draw(&mut self.renderer, self.view.scale(), self.mouse.position())?;
         if self.show_overlay {
             self.slow.refresh_if_due(&mut self.stats);
             let fb = self.renderer.framebuffer();
@@ -140,6 +198,12 @@ impl Demo {
                 fb_bytes: fb.byte_len(),
                 rss_bytes: self.slow.rss,
                 paused: self.paused,
+                window: self.win_size,
+                focused: self.focused,
+                mouse: self.mouse.position(),
+                png_images: self.playground.image_count(),
+                png_bytes: self.playground.image_bytes(),
+                bursts: self.playground.active_bursts(),
             };
             self.overlay
                 .draw(&mut self.renderer, &diag, self.view.scale());
@@ -180,7 +244,12 @@ pub fn run(args: &Args) -> Result<(), Box<dyn Error>> {
         let frame_dt = loop_start.duration_since(last);
         last = loop_start;
 
-        demo.window.poll_input(&mut demo.input);
+        let events = demo.window.poll(
+            &mut demo.input,
+            &mut demo.mouse,
+            demo.renderer.framebuffer(),
+        );
+        demo.handle_window_events(events);
         if !demo.handle_toggles()? {
             break;
         }

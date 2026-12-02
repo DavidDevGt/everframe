@@ -1,6 +1,13 @@
 # Assets and resources
 
-Covers PRD §6.5. Status: proposal.
+Covers PRD §6.5. Status: **PNG images implemented in 0.2-dev** ([ADR-0010](decisions/0010-png-decoding-with-png-crate.md)); everything else below is still a proposal.
+
+## Implemented (0.2-dev)
+
+- `decode_png(name, bytes, &Limits) -> Sprite`: grayscale, gray+alpha, RGB, RGBA and indexed (with `tRNS`), any bit depth, interlaced or not; 16-bit reduced to 8; output is straight-alpha `0xAARRGGBB`. Header is checked against `Limits` (default 4096 per side, 4 Mpixel, 16 MiB file) **before** pixel memory is allocated.
+- `ImageStore`: `load(path)` / `load_memory(key, bytes)` return an `ImageHandle` (index + generation). Same canonical file path or key shares one decoded image (reference count); `release` frees the pixels with the last reference and makes every copy of the handle stale; `get` is a lookup with no allocation. Load and release allocate: do them outside the frame loop.
+- `AssetError` names the file, the cause and a suggestion; bad files never panic.
+- Spritesheets are regular grids (`Spritesheet::new(sprite, frame_w, frame_h)`); a descriptor file, bitmap-font atlases, archives and hot reload are not implemented.
 
 ## Requirements
 

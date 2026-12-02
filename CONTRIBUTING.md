@@ -24,7 +24,7 @@ If not, it probably doesn't belong in the core. For large changes, open an issue
 1. Fork and branch from `main`: `feat/…`, `fix/…`, `docs/…`.
 2. Set up your environment per [docs/contributing/development-setup.md](docs/contributing/development-setup.md).
 3. Implement with tests.
-4. Run `cargo fmt`, `cargo clippy -- -D warnings`, `cargo test`.
+4. Run `cargo fmt --all`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace`, `cargo build --workspace --release`.
 5. If you touch performance, attach before/after measurements ([honesty rule](BENCHMARKS.md#honesty-rule)).
 6. Open a PR with a full description (what, why, how it was tested, performance/memory impact).
 

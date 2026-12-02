@@ -1,26 +1,60 @@
-# Building from source (planned)
+# Building from source
 
-## Native build
+Verified on: Ubuntu-family Linux, x86_64, Rust 1.99.1 (see [compatibility](../compatibility/README.md)). Other setups are unverified.
+
+## Requirements
+- Rust stable with `rustfmt` and `clippy` (`rust-toolchain.toml` selects them; MSRV is `<TBD>`, [ADR-0001](../architecture/decisions/0001-rust-as-language.md)).
+- To **run** the demo: an X server (X11 or XWayland) and `libX11` at run time. Nothing is needed at build time beyond Rust, because `x11-dl` loads libX11 dynamically.
+- No GPU, no SDL2, no C compiler for the native build.
+- For tests, lints and dependency checks: `cargo-deny` (optional, `cargo install cargo-deny`).
+
+## Native build and run
 ```sh
 git clone <repository-url> everframe && cd everframe
 cargo build --release
-cargo test
+cargo run --release -p first-world              # interactive demo (Esc quits)
+cargo run --release -p first-world -- --help    # all options
 ```
+
+## Tests and checks
+```sh
+cargo fmt --all --check
+cargo clippy --workspace --all-targets -- -D warnings
+cargo test --workspace                  # 71 tests, no window needed
+cargo build --workspace --release
+cargo deny check                        # licenses, advisories, sources
+bash .claude/scripts/check-docs.sh      # docs: links, language, TBD list
+# heap allocations per frame (optional, adds the `dhat` dev tool):
+cargo run --release -p first-world --features alloc-stats -- --bench workload
+# manual micro-benchmark of each draw path (prints ns/pixel):
+cargo test -p everframe-render --release --test probe -- --ignored --nocapture
+```
+
+## Benchmarks
+```sh
+cargo run --release -p first-world -- --bench baseline            # headless, 320x180
+cargo run --release -p first-world -- --bench workload --res 2    # 640x360
+cargo run --release -p first-world -- --bench stress --res 3 --sprites 10000 --particles 500
+```
+Add `--window` to include presentation cost. Protocol and results: [BENCHMARKS.md](../../BENCHMARKS.md).
+
+## Resource policy
+Builds and tests use at most about half of the CPU: `.cargo/config.toml` sets `jobs = 8` and `RUST_TEST_THREADS = 8` (the development machine has 16 logical CPUs). Adjust to your machine; on small devices consider `-j1`.
+
+## Running without a display (CI, containers)
+`xvfb-run -a ./target/release/first-world --frames 180` runs the real windowed path against a virtual X server (this is how the x86_64 functional test was done). `--screenshot out.ppm` renders headless to a file.
 
 ## ARM64
-- **Native** (Raspberry Pi / ARM64 Linux): same commands as above. Note build time and peak memory; on 512 MB devices consider `-j1`, extra swap or cross-compiling.
-- **Cross-compile** from x86_64:
+- **Native** (Raspberry Pi / ARM64 Linux): the same commands as above. **Not tested yet**; on 512 MB devices consider `-j1`.
+- **Cross-compile from x86_64** (this is what was verified; the result was *not run*, see compatibility):
 ```sh
 rustup target add aarch64-unknown-linux-gnu
-cargo build --release --target aarch64-unknown-linux-gnu
+cargo install cargo-zigbuild      # plus a Zig toolchain on PATH (0.13.0 was used)
+cargo zigbuild --release --target aarch64-unknown-linux-gnu -p first-world
 ```
-Requires an AArch64 linker and any platform libraries for the target.
+A plain `cargo build --target aarch64-unknown-linux-gnu` needs an `aarch64-linux-gnu-gcc` cross toolchain installed; one was not available on the development machine, so that path is untested.
+
+Optional native Wayland: `cargo build -p everframe-platform --features wayland` (compiles `minifb`'s Wayland client; **not** verified at run time).
 
 ## Reproducibility
-Commit `Cargo.lock`; record the Rust version (`rust-toolchain.toml`) and profile. Document any flag you used when reporting results ([reporting](../compatibility/reporting.md)).
-
-## Verify
-```sh
-cargo run --release --example hello-world   # planned
-```
-Support is only declared for platforms where this builds **and** runs.
+`Cargo.lock` is committed; record the Rust version and profile (`[profile.release]`: thin LTO, `codegen-units = 1`, `debug = 1`) when reporting results ([reporting](../compatibility/reporting.md)).

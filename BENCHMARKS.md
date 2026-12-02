@@ -1,6 +1,6 @@
 # Everframe Bench: methodology
 
-Everframe Bench is the public proof of our promises. Status: **planned**; no results exist yet.
+Everframe Bench is the public proof of our promises. Status: **prototype** — `first-world --bench` exists and one machine has been measured (see [Results](#results-01-prototype-one-machine)). No low-power device has been measured.
 
 ## Honesty rule
 
@@ -64,8 +64,124 @@ Every published result must be reproducible with a documented command, a pinned 
 
 A PR affecting rendering or memory includes a before/after comparison. Proposed alert thresholds (to be calibrated): >5% frame time, or any increase in steady-state allocations per frame.
 
+## Results: 0.1 prototype, one machine
+
+**These numbers describe one very fast desktop CPU. They say nothing about a Raspberry Pi, an old laptop or any ARM device.** Treat them as a regression baseline and as a map of *where the time goes*, not as a performance claim.
+
+### Conditions
+| Item | Value |
+|---|---|
+| Engine | Everframe 0.1.0, working tree on top of commit `2e19022` (uncommitted); release profile (thin LTO, `codegen-units = 1`, `debug = 1`) |
+| Rust | 1.99.1 |
+| Hardware | AMD Ryzen 7 9800X3D (8 cores / 16 threads), 60,641 MiB RAM, no GPU used |
+| OS | Linux 7.0.0-44-generic, x86_64 |
+| CPU governor | `performance`, boost enabled (`/sys/devices/system/cpu`) |
+| Threads | The benchmark is single-threaded; run under `nice -n 10` |
+| Mode | Headless (`--bench`, no window, no presentation): 1 fixed 60 Hz simulation step + 1 render per iteration, uncapped |
+| Frames | 600 measured after 60 warm-up frames; seed 1; scripted deterministic input (autopilot) |
+| Repetitions | 3 per cell (the protocol above asks for ≥5), median reported |
+| Background load | Normal desktop session; not isolated |
+| Command | `first-world --bench <scenario> --res <1\|2\|3>` |
+
+### Scenarios as implemented
+| Scenario | Content (all on top of backdrop, parallax, ground, hero, ambient fireflies) |
+|---|---|
+| baseline | nothing extra |
+| workload | 400 animated coins (every 3rd rotated, others scaled/flipped) + 200 translucent orbs |
+| stress | 10,000 coins + 500 orbs (the maximum; configurable with `--sprites`, `--particles`) |
+
+"Sprites/frame" counts draw calls that touched at least one pixel (the renderer's own counter).
+
+### Results
+Resolutions: res 1 = 320×180, res 2 = 640×360, res 3 = 960×540 (integer scale 1×/2×/3×).
+
+| Scenario | Res | Runs | Avg FPS, median (min–max) | 1% low FPS (median) | Render ms | Sim ms | Worst frame ms (max of runs) | RSS MiB at end | Sprites/frame |
+|---|---|---|---|---|---|---|---|---|---|
+| baseline | 1 | 3 | 13885 (13736–13952) | 10810 | 0.072 | 0.0002 | 0.14 | 3.8 | 125 |
+| baseline | 2 | 3 | 2830 (2818–2853) | 1534 | 0.353 | 0.0003 | 0.72 | 5.2 | 125 |
+| baseline | 3 | 3 | 1274 (1267–1281) | 780 | 0.785 | 0.0003 | 1.42 | 7.3 | 125 |
+| workload | 1 | 3 | 3036 (2926–3060) | 2472 | 0.328 | 0.0011 | 0.54 | 3.8 | 721 |
+| workload | 2 | 3 | 875 (867–879) | 600 | 1.142 | 0.0012 | 1.82 | 5.1 | 721 |
+| workload | 3 | 3 | 423 (420–424) | 292 | 2.361 | 0.0012 | 3.77 | 7.4 | 721 |
+| stress | 1 | 3 | 187 (187–188) | 149 | 5.336 | 0.0100 | 7.43 | 4.2 | 10623 |
+| stress | 2 | 3 | 64 (64–64) | 54 | 15.653 | 0.0105 | 21.59 | 5.4 | 10623 |
+| stress | 3 | 3 | 33 (33–33) | 29 | 30.595 | 0.0107 | 40.51 | 7.8 | 10623 |
+
+Reading it:
+- Cost scales roughly with pixel count: baseline render time ×4.9 from 1× to 2× and ×2.2 from 2× to 3× (pixels ×4 and ×2.25).
+- In **stress** the simulation is <0.02 ms; rendering is >99% of the iteration. Even at 960×540 with 10,623 sprites this CPU stays above 30 FPS.
+- *Hypothesis (not isolated by a per-path profile):* rotated coins (one third of the sprites, larger bounding boxes, ~1.9 ns/pixel in the micro-probe versus ~0.6 ns/pixel for scaled opaque) dominate the stress render time.
+- RSS is the process resident set from `/proc/self/status`: it includes the Rust runtime and shared libraries, and grows with the framebuffer and backdrop. It is not a measure of our allocations.
+
+### Windowed run (presentation included), single sample
+`--bench workload --res 2 --window` under **Xvfb** (virtual X server, shared memory, no real display): 247 FPS average, render 1.27 ms, **present 2.78 ms**. Xvfb is not representative of a real display path; a real-display measurement has not been made. The single run has no spread information.
+
+### Optimization measured (blend)
+Profiling with `perf` was not possible (`perf_event_paranoid = 4`), so a micro-probe (`crates/everframe-render/tests/probe.rs`) timed each path in ns per destination pixel. It showed alpha blending (≈2.4–3.0 ns/px) was ~4–5× slower than opaque copy (≈0.5–0.7 ns/px). The blend was changed to process red and blue in one 32-bit multiply; the new version is verified bit-identical against the old per-channel one for every (source, destination, alpha) triple.
+
+| Path (12×12 sprite, release, single run each) | Before ns/px | After ns/px | Change |
+|---|---|---|---|
+| blit, alpha = 128 | 2.38 | 1.88 | −21% |
+| scaled 3×, alpha = 128 | 2.99 | 2.27 | −24% |
+| blit, opaque | 0.50 | 0.50 | none |
+| scaled 3×, opaque | 0.68 | 0.64 | within noise |
+| rotated 3×, opaque source | 1.91 | 1.96 | within noise |
+
+Effect on whole scenarios (before: a single run on the earlier build; after: median of 3): baseline res 1 12,478 → 13,885 FPS (+11%), workload res 1 2,733 → 3,036 FPS (+11%), stress res 1–3 unchanged within ~1%. The demo art is mostly opaque, so the faster blend mostly helps translucent clouds, glows and the overlay.
+
+Per-path costs at that time (release build, same machine): `fill_rect` opaque 0.06 ns/px, `clear` 0.03 ns/px.
+
+### Refactor audit: before / after (same machine and protocol)
+
+Post-0.1 engineering refactor (DRY/KISS/SRP; see [CHANGELOG](CHANGELOG.md) and [coding standards](docs/contributing/coding-standards.md)). "Before" is the code described above; "after" is the refactored code. Same conditions as the table above: headless, 600 measured + 60 warm-up frames, seed 1, 3 repetitions per cell, median, `nice -n 10`. The "before" runs were taken earlier the same day, so a second, interleaved A/B was used where a difference looked suspicious (below).
+
+| Scenario | Res | FPS before (min–max) | FPS after (min–max) | Δ FPS | Render ms before → after | 1% low before → after |
+|---|---|---|---|---|---|---|
+| baseline | 1 | 13885 (13736–13952) | 15250 (15230–15486) | +9.8% | 0.072 → 0.065 | 10810 → 12483 |
+| baseline | 2 | 2830 (2818–2853) | 2848 (2810–2878) | +0.6% | 0.353 → 0.351 | 1534 → 1914 |
+| baseline | 3 | 1274 (1267–1281) | 1289 (1286–1294) | +1.2% | 0.785 → 0.775 | 780 → 840 |
+| workload | 1 | 3036 (2926–3060) | 3132 (3115–3142) | +3.1% | 0.328 → 0.318 | 2472 → 2186 |
+| workload | 2 | 875 (867–879) | 877 (868–879) | +0.3% | 1.142 → 1.139 | 600 → 598 |
+| workload | 3 | 423 (420–424) | 431 (430–432) | +1.9% | 2.361 → 2.318 | 292 → 330 |
+| stress | 1 | 187 (187–188) | 192 (191–192) | +2.5% | 5.336 → 5.205 | 149 → 156 |
+| stress | 2 | 64 (64–64) | 65 (65–66) | +2.5% | 15.653 → 15.275 | 54 → 54 |
+| stress | 3 | 33 (33–33) | 34 (34–34) | +2.8% | 30.595 → 29.784 | 29 → 27 |
+
+Reading it: **no regression in any cell.** Differences of about 1% or less (baseline 2×/3×, workload 2×) are within run-to-run noise on this machine; baseline 1× (+9.8%) is the only clearly larger change and the 1× scene is the most sensitive to per-row overhead. The refactor was not meant to be an optimization; the speed-ups are a side effect of validating bounds once per region instead of twice per row. The 1% low column has 6 samples per run and is noisy (workload 1× went down while its mean went up).
+
+**A regression was found and fixed during the refactor.** The first version of the new shared per-row helper (`span_mut`, `i64` range arithmetic) measured **−10%** at 960×540 (interleaved A/B, 6 runs each: 1264 vs 1142 FPS; ranges did not overlap), and a second version measured −6.6% at 320×180. Adding `#[inline]` did not help. The final version validates a clipped region once and yields row slices (`Framebuffer::rows_mut`): interleaved A/B against the original binary, 8 runs each: 1× +7.9%, 2× +0.6%, 3× +0.6%. Lesson recorded in the code comment: per-row fixed cost matters in a renderer.
+
+Micro-probe (`cargo test -p everframe-render --release --test probe -- --ignored --nocapture`), single run each, ns per destination pixel: blit opaque 0.50 → 0.46; blit alpha 1.88 → 1.91; scaled opaque 0.64 → 0.61; scaled alpha 2.27 → 2.30; rotated 1.96 → 1.92; `fill_rect` 36×36 opaque 72 → 83 ns per call (0.06 ns/px; +14% per call on a very cheap operation, no visible effect in the scenes). Differences under ~5% are noise.
+
+Other measured effects:
+
+| Metric | Before | After |
+|---|---|---|
+| Output | 9 images (3 scenarios × 3 resolutions, seed 1, 200 frames) | **byte-identical** (md5 of PPM equal for all 9) |
+| Clean release build of the workspace (`--target-dir` empty, `-j8`) | 3.30 s | 3.29 s |
+| Stripped `first-world` binary (x86_64) | 637,656 B | 646,808 B (+1.4%; cause not investigated) |
+| Heap allocations per frame, headless baseline / workload / stress | 0.000 (first measurement) | 0.000 |
+| Heap allocations per frame, windowed demo (Xvfb), overlay hidden | 0.00 | 0.00 |
+| Heap allocations per frame, windowed demo, **F1 overlay visible** | **2.03** | **0.02** (the 1 Hz `/proc` read for RSS) |
+| Unit tests | 67 | 71 |
+
+Allocation counts come from `first-world --features alloc-stats` (the `dhat` counting allocator, an optional dependency): blocks allocated during the measured frames divided by the frame count, after warm-up. Window-system allocations are included in the demo figures.
+
+Not measured in this refactor: energy, peak RSS, allocation *bytes*, anything on ARM64 (compiled only).
+
+### Limitations
+- One machine, one OS, one CPU class; no ARM, no low-memory, no old hardware. ARM64 was only cross-compiled.
+- 3 repetitions instead of ≥5; 600 frames (milliseconds to seconds of wall time) instead of 60 s runs. At 13,000+ FPS a run lasts well under a second, so thermal effects are invisible.
+- Headless mode excludes presentation and window-system scaling; real demo frame time also includes those.
+- 1% low is computed over the 600 measured frames (6 slowest); it reflects scheduler noise on a desktop OS.
+- "Allocations per frame" is measured only with the optional `alloc-stats` build (`dhat`), not in the default binary used for the timing tables.
+- Peak RSS is not recorded; RSS at the end of the run is.
+- The window title/overlay figures include the 60 FPS pacing sleep unless `--uncapped` is used.
+
 ## To do
 
-- [ ] Define the final format and the `everframe-bench` command.
+- [ ] Define the final machine-readable result format (0.1 prints a human-readable text report; the JSON schema above is not implemented).
+- [ ] Add peak RSS measurement and allocation bytes; add allocations-per-frame to the machine-readable result.
+- [ ] Run on real low-power hardware (Raspberry Pi) and publish the result, even if it is bad.
 - [ ] Choose an initial set of physical hardware.
 - [ ] Define the energy-measurement method (RAPL, USB meter, etc.).

@@ -1,6 +1,6 @@
 # Everframe Architecture
 
-Summary. Details in [docs/architecture/](docs/architecture/README.md). Everything here is **proposed** and must be validated with prototypes (Phase 0).
+Summary. Details in [docs/architecture/](docs/architecture/README.md). The overview diagram and key decisions below are **proposed**; the sections "Crates in 0.1" and "Actual data flow" describe what is implemented.
 
 ## Overview
 
@@ -37,21 +37,59 @@ Summary. Details in [docs/architecture/](docs/architecture/README.md). Everythin
 5. **Minimal core, optional extras.** Audio, GPU and tooling are enabled via Cargo features.
 6. **Justified dependencies.** See [dependencies.md](docs/architecture/dependencies.md).
 
-## Proposed crates
+## Crates in 0.1 (implemented)
 
 | Crate | Responsibility |
 |---|---|
-| `everframe-core` | Loop, fixed timestep, lifecycle, simulation, animation |
-| `everframe-math` | Vec2, 2D matrices, rectangles, color |
-| `everframe-render` | Render commands and backend trait |
-| `everframe-render-software` | CPU backend: framebuffer, blending, transforms, scaling |
-| `everframe-platform` | Window, presentation, time, events |
-| `everframe-input` | Unified input model |
-| `everframe-audio` | Optional audio |
-| `everframe-assets` | Loading, cache and validation of resources |
-| `everframe-bench` | Benchmarks and metrics |
+| `everframe-math` | `Vec2`, integer `Rect` (overflow-safe intersection) |
+| `everframe-render` | `Framebuffer`, `Sprite`, `Spritesheet`, `BitmapFont` and the `SoftwareRenderer` (all draw operations). Safe Rust, no window dependency |
+| `everframe-core` | `FixedTimestep`, `Input` (latched key edges), `FrameStats` (ring buffer, 1% low), seeded `Rng`, `SystemInfo` / RSS |
+| `everframe-assets` | Procedural sprite art and `Animator` / `Clip` (integer-nanosecond, deterministic) |
+| `everframe-platform` | Window, keyboard polling and framebuffer presentation via `minifb` ([ADR-0005](docs/architecture/decisions/0005-platform-layer.md)) |
+| `examples/first-world` | Demo and benchmark harness, split by responsibility: `cli` (arguments), `demo` (interactive loop), `bench` (headless runner and report), `scene` (world simulation + one small method per render layer), `overlay` (F1 diagnostics) |
 
-The final crate split is validated with prototypes: crates are not created for aesthetics.
+Not created (see [ADR-0009](docs/architecture/decisions/0009-immediate-drawing-and-crate-layout-0-1.md)): `everframe-render-software` (merged into `everframe-render`), `everframe-input`, `everframe-bench`, `everframe-audio`.
+
+## Actual data flow (0.1)
+
+```text
+ per frame (first-world, windowed)
+   poll_input ──► Input (held + latched edges)
+   FixedTimestep.advance(real frame time) ──► n steps   (clamped to 250 ms, max 8 steps)
+   n × World::step(controls, 1/60 s)         simulation: never reads a clock, seeded RNG
+   render(world) ──► SoftwareRenderer ──► Framebuffer (u32 0xAARRGGBB, owned by us)
+   [overlay] ──► same framebuffer
+   Window::present(&framebuffer)             no pixel conversion; minifb scales to the window on the CPU
+   sleep to 60 FPS (unless --uncapped), FrameStats.record(frame, sim, render)
+```
+
+Rendering is **not** interpolated between simulation steps in 0.1 (no step-fraction is exposed; add one when a scene needs it). The picture is drawn in virtual 320×180 coordinates and multiplied by an integer scale (1×, 2×, 3×) at draw time, so the internal resolution changes CPU cost, not the content.
+
+## Dependency direction
+
+```text
+everframe-core          (no dependencies)
+everframe-math          (no dependencies)
+everframe-render   ──►  math
+everframe-assets   ──►  math, render
+everframe-platform ──►  core, render, minifb
+first-world        ──►  all of the above (+ optional dhat behind `alloc-stats`)
+```
+
+No cycles, and no library crate depends on `everframe-platform`, so the renderer, simulation, assets and timing are testable without a window. There are **no traits** in 0.1: with one renderer and one window backend a trait would have a single implementation ([ADR-0009](docs/architecture/decisions/0009-immediate-drawing-and-crate-layout-0-1.md)). The abstraction boundary (render commands / backend trait, platform trait) is deferred until a second implementation exists.
+
+Single sources of truth: pixel layout and blending in `everframe-render/src/color.rs`; per-pixel bounds check `pixel_index` and clipped row iterator `Framebuffer::rows_mut` used by every draw path; step length `step_nanos_for`; key mapping `everframe-platform::native` (exhaustive `match`).
+
+## Memory (0.1)
+
+- Framebuffer: `width × height × 4` bytes (225 KiB at 320×180, 900 KiB at 640×360, 2025 KiB at 960×540).
+- Particle storage is reserved once at world creation and never grows; removal uses `swap_remove`.
+- Overlay text goes through one reused `String`.
+- Allocation-free frames are **measured**, not assumed: `first-world --features alloc-stats` counts heap blocks with `dhat` (see [BENCHMARKS.md](BENCHMARKS.md)): 0 per frame in the headless benchmarks and in the windowed demo; with the F1 overlay visible the only allocations are the once-per-second `/proc` read for RSS. Process memory is reported as RSS from `/proc/self/status`, which includes shared libraries.
+
+## `unsafe`
+
+None. All crates build with `#![forbid(unsafe_code)]`. Out-of-bounds drawing is prevented by clipping plus checked slice access, and exercised by randomized tests.
 
 ## Detail documents
 

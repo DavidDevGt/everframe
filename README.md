@@ -6,7 +6,7 @@ Everframe is a 2D runtime and rendering engine written in Rust, designed so that
 
 > **Technological progress should not turn working hardware into useless hardware.**
 
-**Status:** foundational proposal (PRD v1.0, December 2, 2026). Only an empty Cargo workspace (placeholder crates, no functionality) and no release exist yet. Everything described as a "target" is a hypothesis to be validated.
+**Status:** foundational proposal (PRD v1.0, December 2, 2026) plus a first working prototype, **0.1 "The First Frame"** (unreleased, not tagged): a CPU software renderer, a fixed-timestep loop, a window and an interactive demo. Everything described as a "target" is a hypothesis to be validated.
 **Name:** Everframe is a working name, pending legal and trademark validation.
 
 ## Principles
@@ -24,14 +24,42 @@ Details in the [Social Contract](SOCIAL_CONTRACT.md) and the [PRD](docs/product/
 
 | Component | Description | Status |
 |---|---|---|
-| **Runtime** | 2D execution: rendering, sprites, animation, input, audio, assets | Planned (MVP 0.1.0) |
-| **Bench** | Public, reproducible benchmarks | Planned |
+| **Runtime** | 2D execution: rendering, sprites, animation, input, audio, assets | Prototype 0.1 (no audio, no image-file loading) |
+| **Bench** | Public, reproducible benchmarks | Prototype: `first-world --bench` ([BENCHMARKS.md](BENCHMARKS.md)) |
 | **Studio** | Visual editor | Out of MVP scope |
 | **Revival** | Community initiative around old hardware | Future |
 
 ## Platforms
 
-Support is declared only when a build **and** a functional test exist. Until then the matrix is empty: see [docs/compatibility/](docs/compatibility/README.md).
+Support is declared only when a build **and** a functional test exist. Today: Linux x86_64 is built and functionally tested (under a virtual X server); Linux ARM64 is cross-compiled but **never executed**. See [docs/compatibility/](docs/compatibility/README.md).
+
+## Try it: "Everframe — The First World"
+
+Requirements: Rust (stable, via `rust-toolchain.toml`), Linux with an X server (X11 or XWayland) and `libX11` at run time. No GPU is used. Details and cross-compiling: [docs/guides/building.md](docs/guides/building.md).
+
+```sh
+cargo run --release -p first-world                  # interactive demo
+cargo run --release -p first-world -- --overlay     # with the diagnostics overlay
+cargo run --release -p first-world -- --bench workload --res 2   # headless benchmark
+cargo run --release -p first-world -- --help
+```
+
+| Key | Action |
+|---|---|
+| A / D or ← / → | Move |
+| Space (or W / ↑) | Jump |
+| F1 | Show / hide diagnostics |
+| F2 | Cycle internal resolution: 320×180 → 640×360 → 960×540 |
+| P | Pause |
+| Esc | Quit |
+
+### Implemented in 0.1
+
+Own framebuffer (`0xAARRGGBB`, [ADR-0008](docs/architecture/decisions/0008-framebuffer-pixel-format.md)); software renderer with clear, rectangles, sprite blit, alpha blending, clipping, nearest-neighbour scaling (with horizontal flip), spritesheet regions, rotation and bitmap text; fixed-timestep loop (60 Hz) with clamped frame time; keyboard input; spritesheet animation; procedural original art (no external assets); diagnostics overlay; three benchmark scenarios; 71 automated tests (plus an ignored micro-benchmark).
+
+### Not implemented yet
+
+Audio · image-file loading (PNG etc.) · gamepad/touch · SIMD or multithreading (none was justified by a measurement) · dirty rectangles · render-command layer ([ADR-0007](docs/architecture/decisions/0007-render-commands.md)) · Windows/macOS/Android · execution on ARM64 hardware.
 
 ## Documentation
 

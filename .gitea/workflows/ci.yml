@@ -50,6 +50,7 @@ jobs:
           fi
           command -v cargo-deny >/dev/null || cargo install cargo-deny --locked
       - run: cargo fmt --all --check
-      - run: cargo clippy --all-targets -- -D warnings
+      - run: cargo clippy --workspace --all-targets -- -D warnings
       - run: cargo test --workspace
+      - run: cargo build --workspace --release
       - run: cargo deny check

@@ -1,6 +1,6 @@
 # Everframe
 
-CPU-first 2D runtime in Rust (working name). **Current state: documentation plus an empty Cargo workspace (4 placeholder crates under `crates/`, no functionality, no releases).** Source of truth: `docs/product/PRD.md`.
+CPU-first 2D runtime in Rust (working name). **Current state: documentation plus a working 0.1 prototype (5 crates + `examples/first-world`: software renderer, fixed-timestep loop, `minifb` window, demo and benchmark harness). Unreleased; ARM64 compiled but never executed.** Source of truth: `docs/product/PRD.md`.
 
 ## Non-negotiable principles
 - CPU-first: software renderer is the reference backend; GPU is optional, never a core requirement.
@@ -19,17 +19,26 @@ CPU-first 2D runtime in Rust (working name). **Current state: documentation plus
 ## Commands
 - Docs check (links, Spanish text, TBD list): `bash .claude/scripts/check-docs.sh`
 - `/review-docs` — review current doc changes · `/preflight` — pre-commit checks · `/new-adr <title>`
-- Rust (workspace exists, placeholder crates only): `cargo fmt --all --check` · `cargo clippy --all-targets -- -D warnings` · `cargo test --workspace` · `cargo deny check` (verified passing on the empty workspace).
+- Rust (71 tests): `cargo fmt --all --check` · `cargo clippy --workspace --all-targets -- -D warnings` · `cargo test --workspace` · `cargo build --workspace --release` · `cargo deny check` (passing on the 0.1 workspace; one scoped advisory ignore in deny.toml).
 
 - Toolchain: `rust-toolchain.toml` (stable + rustfmt/clippy), `rustfmt.toml`, `deny.toml`; MSRV is `<TBD>` (ADR-0001). Workspace lints in the root `Cargo.toml` forbid `unsafe` and `unwrap`/`expect`.
 - CI: `.gitea/workflows/ci.yml` (self-hosted; Gitea prefers it) and `.github/workflows/ci.yml` (hosted, x86_64 + ARM64). **Keep both in sync** when changing a step. Both *proposed*, never run yet.
 
 ## Map (read on demand, don't preload)
-- `crates/` — Cargo workspace (currently 4 placeholder crates; add crates only when a prototype justifies them)
+- `crates/` — `everframe-{math,render,core,assets,platform}`; `examples/first-world` is the demo + `--bench` harness. Add crates only when a prototype justifies them (ADR-0009)
 - `ARCHITECTURE.md` + `docs/architecture/` — layers, loop, rendering, memory, assets, platform, ADRs
 - `docs/product/` — PRD, requirements (IDs: RND/ANI/INP/AUD/AST/SIM/MEM/NFR), MVP, roadmap
 - `BENCHMARKS.md` + `docs/performance/` — methodology, metrics, scenarios
-- Planned crates: `everframe-{core,math,render,render-software,platform,input,audio,assets,bench}`
+- Still planned (not created): `everframe-{input,audio,bench}`; `render-software` was merged into `everframe-render`
+
+## Resource limits (machine safety)
+- Never run the computer at its limit: use **at most ~50% of maximum CPU power**. The CPU is powerful and RAM/GPU are plentiful, but always conserve resources.
+- Cap parallelism to about half the cores (`cargo build -j N/2`, `cargo test -- --test-threads=N/2`, `nice -n 10`); avoid many parallel agents/processes and unbounded heavy loops.
+- Record the cap in the config when reporting benchmark results.
+
+- Run demo: `cargo run --release -p first-world`; benchmark: `-- --bench baseline|workload|stress`; ARM64 cross-build: `cargo zigbuild --release --target aarch64-unknown-linux-gnu -p first-world`.
+- Allocation check: `cargo run --release -p first-world --features alloc-stats -- --bench workload` (expects 0 allocs/frame).
+- Windowed test without a display: Xvfb + XTest key injection (see `docs/compatibility/README.md`).
 
 ## Git & security
 - No commits/pushes unless asked. No force-push, no `reset --hard`.

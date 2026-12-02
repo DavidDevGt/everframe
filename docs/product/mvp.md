@@ -66,3 +66,24 @@ Studio/editor, Legacy and Modern GPU backends, Windows and Android support, touc
 - [ ] Bench results published with full hardware description
 - [ ] [Compatibility matrix](../compatibility/README.md) updated
 - [ ] CHANGELOG, license headers and dependency audit complete
+
+## Implementation status of 0.1 (prototype, unreleased)
+
+Honest status as of 2026-12-02. "Verified" means executed, not just compiled.
+
+| ID | Status | Evidence / gap |
+|---|---|---|
+| MVP-001 | Done on x86_64 | Window opens, runs, closes on Esc (Xvfb run, exit code 0) |
+| MVP-002 | Done | Own `Framebuffer`; presented through `minifb` |
+| MVP-003 | Done | Sprites with position, integer/arbitrary scale, flip, rotation |
+| MVP-004 | Done | Straight-alpha blending, exhaustive equivalence test |
+| MVP-005 | Partial | Keyboard and window close only; no resize/focus events exposed |
+| MVP-006 | Done | `Animator` + spritesheet (idle, walk, jump frames) |
+| MVP-007 | Done | `FixedTimestep` 60 Hz, tested independent of frame rate |
+| MVP-008 | Done | Internal 320×180 / 640×360 / 960×540 shown in a resizable window (aspect-preserving) |
+| MVP-009 | **Not done** | Assets are generated procedurally; there is no file loading, cache or validation of external images |
+| MVP-010 | Done | FPS, 1% low, frame/sim/render/present ms, sprites, framebuffer bytes, RSS (overlay and `--bench`) |
+| MVP-011 | **Partial** | x86_64 built and run; ARM64 cross-compiled **but never executed** |
+| MVP-012 | Partial | Build/run instructions written and followed by the author only; not tested from a clean environment by someone else |
+
+Launch-demo gaps: no audio; the "tile-based scene" is ground and platforms composed from tiles, not a tilemap data format.

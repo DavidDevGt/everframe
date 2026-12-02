@@ -2,14 +2,15 @@
 
 ## Requirements
 - Rust stable (via `rustup`) with `rustfmt` and `clippy`.
-- Platform libraries for the window layer (documented once [ADR-0005](../architecture/decisions/0005-platform-layer.md) is decided).
+- Window layer: an X server (X11/XWayland) and `libX11` at run time ([ADR-0005](../architecture/decisions/0005-platform-layer.md), provisional `minifb`). No build-time system libraries.
 - Optional tools: `cargo-deny`, `cargo-audit`, `cargo-bloat`, `cargo-fuzz`, `perf`.
 
 ## Workflow
 ```sh
 cargo fmt --all
-cargo clippy --all-targets -- -D warnings
+cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace
+cargo build --workspace --release
 cargo deny check
 ```
 

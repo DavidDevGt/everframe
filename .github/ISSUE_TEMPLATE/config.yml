@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Security vulnerability
+    url: https://git.kuraitachi.com/daviddevgt/everframe/src/branch/main/SECURITY.md
+    about: Do NOT open a public issue. Follow SECURITY.md in the repository root.

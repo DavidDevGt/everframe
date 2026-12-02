@@ -248,8 +248,8 @@ impl SoftwareRenderer {
                 for row in 0..GLYPH_H {
                     if bits & (1 << row) != 0 {
                         let r = Rect::new(
-                            pen.saturating_add(col * scale),
-                            y.saturating_add(row * scale),
+                            pen.saturating_add(col.saturating_mul(scale)),
+                            y.saturating_add(row.saturating_mul(scale)),
                             scale,
                             scale,
                         );
@@ -257,9 +257,9 @@ impl SoftwareRenderer {
                     }
                 }
             }
-            pen = pen.saturating_add(ADVANCE * scale);
+            pen = pen.saturating_add(ADVANCE.saturating_mul(scale));
         }
-        pen - x
+        pen.saturating_sub(x)
     }
 
     /// Unscaled blit of `src` (already validated) at `(x, y)`.
@@ -324,6 +324,15 @@ mod tests {
             .iter()
             .filter(|&&p| p != Color::BLACK.0)
             .count()
+    }
+
+    #[test]
+    fn text_with_extreme_scale_does_not_overflow() {
+        let mut r = renderer(32, 16);
+        let font = BitmapFont::builtin();
+        for scale in [i32::MAX, i32::MAX / 2, 1 << 30] {
+            let _ = r.draw_text(&font, "AB", 0, 0, Color::WHITE, scale);
+        }
     }
 
     #[test]

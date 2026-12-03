@@ -44,8 +44,27 @@ Builds and tests use at most about half of the CPU: `.cargo/config.toml` sets `j
 ## Running without a display (CI, containers)
 `xvfb-run -a ./target/release/first-world --frames 180` runs the real windowed path against a virtual X server (this is how the x86_64 functional test was done). `--screenshot out.ppm` renders headless to a file.
 
+## Assets (0.2)
+The demo loads `cursor.png` and `burst.png` from `--assets <DIR>`; by default it looks for `assets/` beside the binary, then `./assets`, then the source tree's `examples/first-world/assets`. When you copy the binary elsewhere (a device), copy `assets/` too. `python3 scripts/gen-demo-assets.py` regenerates them (stdlib only). Benchmarks do not load assets.
+
+## Windowed functional test (virtual display)
+`python3 scripts/xvfb-functional-test.py [binary]` starts Xvfb and openbox, injects a click, a resize, focus loss/regain with a held key and Esc, and checks the `--log-events` output. Needs `Xvfb`, `openbox`, libX11 and libXtst. It is virtual-display evidence, not a physical-hardware result.
+
+## Window size
+`--window-size WxH` sets the window (default 960x540). When it differs from the internal resolution, `minifb` scales on the CPU; use the internal size for 1:1 presentation.
+
+## Slow devices (measured on a Raspberry Pi Zero 2 W, Xvfb)
+Cost scales with pixels: render with the internal resolution, presentation with the window size. Measured there (workload scenario, uncapped; see [BENCHMARKS.md](../../BENCHMARKS.md)): the demo defaults (internal 640x360, window 960x540) reach about 31 FPS; internal 320x180 with a 640x360 window reaches about 101 FPS (1% low 85–96). For such devices start with:
+```sh
+./first-world --res 1 --window-size 640x360 --overlay
+```
+This is measured on one device against a virtual display; a physical display is untested.
+
+## Benchmarks as JSON
+`first-world --bench workload --runs 5 --json` or the full protocol `scripts/bench-protocol.sh` ([methodology](../performance/methodology.md)).
+
 ## ARM64
-- **Native** (Raspberry Pi / ARM64 Linux): the same commands as above. **Not tested yet**; on 512 MB devices consider `-j1`.
+- **Native** (Raspberry Pi / ARM64 Linux): the same commands as above. **Not tested yet** (no device was reachable on 2026-12-02); on 512 MB devices consider `-j1`.
 - **Cross-compile from x86_64** (this is what was verified; the result was *not run*, see compatibility):
 ```sh
 rustup target add aarch64-unknown-linux-gnu

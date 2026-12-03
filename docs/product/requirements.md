@@ -46,6 +46,8 @@ Priorities: **P0** mandatory for the MVP · **P1** important, post-MVP or when r
 | INP-005 | Consistent input model across devices | P0 |
 | INP-006 | Touch input | Expansion |
 
+Status of 0.2-dev (honest): INP-001 done · INP-002 done (position + 3 buttons; no wheel) · INP-003 **not available** (`minifb` has no gamepad API; documented, not faked) · INP-004 done (close, resize, focus; polled) · INP-005 done for keyboard + mouse · INP-006 not started. Verified on a virtual display only.
+
 ## Audio (PRD §6.4) — P1
 
 | ID | Requirement |
@@ -69,6 +71,8 @@ Priorities: **P0** mandatory for the MVP · **P1** important, post-MVP or when r
 | AST-005 | Understandable error reporting |
 | AST-006 | Avoid duplicate loads of identical resources |
 | AST-007 | Prefer open, widely documented formats |
+
+Status of 0.2-dev: AST-001 done for images (PNG) and regular-grid spritesheets (no descriptor file yet) · AST-002/006 done (`ImageStore` dedupes by canonical path) · AST-003 done (reference-counted `release`) · AST-004/005 done (typed `AssetError`, limits) · AST-007 PNG. Not done: archive packaging, audio assets.
 
 ## Timing and simulation (PRD §6.6) — P0
 

@@ -1,6 +1,6 @@
 # Everframe
 
-CPU-first 2D runtime in Rust (working name). **Current state: documentation plus a working 0.1 prototype (5 crates + `examples/first-world`: software renderer, fixed-timestep loop, `minifb` window, demo and benchmark harness). Unreleased; ARM64 compiled but never executed.** Source of truth: `docs/product/PRD.md`.
+CPU-first 2D runtime in Rust (working name). **Current state: documentation plus a working 0.1 prototype and 0.2-dev work in progress (5 crates + `examples/first-world`: software renderer, fixed-timestep loop, `minifb` window, PNG assets, mouse/window events, demo and JSON benchmark harness). Unreleased; ARM64 built, tested and benchmarked headless on a Raspberry Pi Zero 2 W (windowed demo verified on ARM only on a virtual display).** Source of truth: `docs/product/PRD.md`.
 
 ## Non-negotiable principles
 - CPU-first: software renderer is the reference backend; GPU is optional, never a core requirement.
@@ -19,7 +19,7 @@ CPU-first 2D runtime in Rust (working name). **Current state: documentation plus
 ## Commands
 - Docs check (links, Spanish text, TBD list): `bash .claude/scripts/check-docs.sh`
 - `/review-docs` — review current doc changes · `/preflight` — pre-commit checks · `/new-adr <title>`
-- Rust (71 tests): `cargo fmt --all --check` · `cargo clippy --workspace --all-targets -- -D warnings` · `cargo test --workspace` · `cargo build --workspace --release` · `cargo deny check` (passing on the 0.1 workspace; one scoped advisory ignore in deny.toml).
+- Rust (98 tests): `cargo fmt --all --check` · `cargo clippy --workspace --all-targets -- -D warnings` · `cargo test --workspace` · `cargo build --workspace --release` · `cargo deny check` (passing on the 0.1 workspace; one scoped advisory ignore in deny.toml).
 
 - Toolchain: `rust-toolchain.toml` (stable + rustfmt/clippy), `rustfmt.toml`, `deny.toml`; MSRV is `<TBD>` (ADR-0001). Workspace lints in the root `Cargo.toml` forbid `unsafe` and `unwrap`/`expect`.
 - CI: `.gitea/workflows/ci.yml` (self-hosted; Gitea prefers it) and `.github/workflows/ci.yml` (hosted, x86_64 + ARM64). **Keep both in sync** when changing a step. Both *proposed*, never run yet.
@@ -38,7 +38,7 @@ CPU-first 2D runtime in Rust (working name). **Current state: documentation plus
 
 - Run demo: `cargo run --release -p first-world`; benchmark: `-- --bench baseline|workload|stress`; ARM64 cross-build: `cargo zigbuild --release --target aarch64-unknown-linux-gnu -p first-world`.
 - Allocation check: `cargo run --release -p first-world --features alloc-stats -- --bench workload` (expects 0 allocs/frame).
-- Windowed test without a display: Xvfb + XTest key injection (see `docs/compatibility/README.md`).
+- Windowed test without a display: `python3 scripts/xvfb-functional-test.py` (Xvfb + openbox + XTest). Official benchmark protocol: `scripts/bench-protocol.sh`.
 
 ## Git & security
 - No commits/pushes unless asked. No force-push, no `reset --hard`.

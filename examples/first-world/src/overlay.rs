@@ -21,6 +21,12 @@ pub struct Diag<'a> {
     pub fb_bytes: usize,
     pub rss_bytes: Option<u64>,
     pub paused: bool,
+    pub window: (u32, u32),
+    pub focused: bool,
+    pub mouse: Option<(i32, i32)>,
+    pub png_images: usize,
+    pub png_bytes: usize,
+    pub bursts: usize,
 }
 
 /// Prints `N/A` for a missing value, otherwise the value scaled and suffixed.
@@ -35,7 +41,7 @@ impl fmt::Display for Maybe {
     }
 }
 
-const ROWS: i32 = 9;
+const ROWS: i32 = 11;
 /// Widest line, in characters; sizes the translucent panel.
 const COLS: i32 = 41;
 
@@ -95,7 +101,29 @@ impl Overlay {
             format_args!("SPRITES {}   FB {} KIB", d.sprites, d.fb_bytes / 1024),
         );
         self.put(r, 7, s, format_args!("RSS {rss}"));
-        self.put(r, 8, s, format_args!("F1 DIAG  F2 RES  P PAUSE  ESC QUIT"));
+        let focus = if d.focused { "FOCUS" } else { "NO FOCUS" };
+        let (ww, wh) = d.window;
+        match d.mouse {
+            Some((x, y)) => self.put(
+                r,
+                8,
+                s,
+                format_args!("WIN {ww}X{wh} {focus}  MOUSE {x},{y}"),
+            ),
+            None => self.put(r, 8, s, format_args!("WIN {ww}X{wh} {focus}  MOUSE OUT")),
+        }
+        self.put(
+            r,
+            9,
+            s,
+            format_args!(
+                "PNG {} ({} KIB)  BURSTS {} (CLICK)",
+                d.png_images,
+                d.png_bytes / 1024,
+                d.bursts
+            ),
+        );
+        self.put(r, 10, s, format_args!("F1 DIAG  F2 RES  P PAUSE  ESC QUIT"));
     }
 
     /// Formats one line into the reused buffer and draws it on `row`.
@@ -133,6 +161,12 @@ mod tests {
             fb_bytes: 230_400,
             rss_bytes: None,
             paused: false,
+            window: (960, 540),
+            focused: true,
+            mouse: None,
+            png_images: 2,
+            png_bytes: 1024,
+            bursts: 0,
         }
     }
 

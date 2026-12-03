@@ -13,6 +13,8 @@ mod bench;
 mod cli;
 mod demo;
 mod overlay;
+mod playground;
+mod report;
 mod scene;
 
 fn main() {
@@ -31,7 +33,7 @@ fn main() {
         }
     };
     let result = if args.is_headless_run() {
-        bench::run(&args.bench_config()).map(|report| print!("{report}"))
+        bench::run_many(&args)
     } else {
         demo::run(&args)
     };

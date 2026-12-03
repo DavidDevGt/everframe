@@ -43,10 +43,10 @@ Summary. Details in [docs/architecture/](docs/architecture/README.md). The overv
 |---|---|
 | `everframe-math` | `Vec2`, integer `Rect` (overflow-safe intersection) |
 | `everframe-render` | `Framebuffer`, `Sprite`, `Spritesheet`, `BitmapFont` and the `SoftwareRenderer` (all draw operations). Safe Rust, no window dependency |
-| `everframe-core` | `FixedTimestep`, `Input` (latched key edges), `FrameStats` (ring buffer, 1% low), seeded `Rng`, `SystemInfo` / RSS |
-| `everframe-assets` | Procedural sprite art and `Animator` / `Clip` (integer-nanosecond, deterministic) |
-| `everframe-platform` | Window, keyboard polling and framebuffer presentation via `minifb` ([ADR-0005](docs/architecture/decisions/0005-platform-layer.md)) |
-| `examples/first-world` | Demo and benchmark harness, split by responsibility: `cli` (arguments), `demo` (interactive loop), `bench` (headless runner and report), `scene` (world simulation + one small method per render layer), `overlay` (F1 diagnostics) |
+| `everframe-core` | `FixedTimestep`, `Input` (latched key edges), `Mouse`, `WindowTracker`/`WindowEvents`, `FrameStats` (ring buffer, 1% low), seeded `Rng`, `SystemInfo` / RSS / peak RSS |
+| `everframe-assets` | PNG decoding with limits (`png` crate, [ADR-0010](docs/architecture/decisions/0010-png-decoding-with-png-crate.md)), `ImageStore` (shared, reference-counted handles), procedural sprite art, `Animator` / `Clip` (integer-nanosecond, deterministic) |
+| `everframe-platform` | Window, keyboard/mouse/size/focus polling and framebuffer presentation via `minifb` ([ADR-0005](docs/architecture/decisions/0005-platform-layer.md)) |
+| `examples/first-world` | Demo and benchmark harness, split by responsibility: `cli` (arguments), `demo` (interactive loop), `bench` (headless runner), `report` (result record, text and JSON), `playground` (PNG-based cursor and click bursts), `scene` (world simulation + one small method per render layer), `overlay` (F1 diagnostics) |
 
 Not created (see [ADR-0009](docs/architecture/decisions/0009-immediate-drawing-and-crate-layout-0-1.md)): `everframe-render-software` (merged into `everframe-render`), `everframe-input`, `everframe-bench`, `everframe-audio`.
 
@@ -54,7 +54,7 @@ Not created (see [ADR-0009](docs/architecture/decisions/0009-immediate-drawing-a
 
 ```text
  per frame (first-world, windowed)
-   poll_input ──► Input (held + latched edges)
+   Window::poll ──► Input + Mouse (held + latched edges) + WindowEvents (resize / focus / close)
    FixedTimestep.advance(real frame time) ──► n steps   (clamped to 250 ms, max 8 steps)
    n × World::step(controls, 1/60 s)         simulation: never reads a clock, seeded RNG
    render(world) ──► SoftwareRenderer ──► Framebuffer (u32 0xAARRGGBB, owned by us)

@@ -1,0 +1,18 @@
+date_utc: 2026-12-03T00:12:47Z
+uname: Linux raspi 6.18.50+rpt-rpi-v8 #1 SMP PREEMPT Debian 1:6.18.50-1+rpt1 (2026-09-11) aarch64 GNU/Linux
+model: Raspberry Pi Zero 2 W Rev 1.0
+Model           : Raspberry Pi Zero 2 W Rev 1.0
+MemTotal:         425116 kB
+MemAvailable:     281388 kB
+SwapTotal:        424956 kB
+cpus_online: 4
+scaling_governor: ondemand
+scaling_cur_freq: 1000000
+scaling_max_freq: 1000000
+temp: 48312
+throttled=0x0
+temp=47.8'C
+load: 0.00 0.17 0.49 1/157 3082
+frames=1200 runs=5 warmup=120 (stress uses frames/4)
+binary_sha256: 80d7ae06ac23a57c6c58a6e1212a6a26bce2b4d141932e9f7824af44493d5bb5
+throttled=0x0

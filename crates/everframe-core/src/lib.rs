@@ -12,12 +12,14 @@ mod rng;
 mod stats;
 mod sysinfo;
 mod time;
+mod window;
 
-pub use input::{Input, Key};
+pub use input::{Input, Key, Mouse, MouseButton};
 pub use rng::Rng;
 pub use stats::FrameStats;
-pub use sysinfo::{resident_memory_bytes, SystemInfo};
+pub use sysinfo::{peak_resident_memory_bytes, resident_memory_bytes, SystemInfo};
 pub use time::{step_nanos_for, FixedTimestep};
+pub use window::{WindowEvents, WindowTracker};
 
 /// Engine version reported in diagnostics and benchmark output.
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");

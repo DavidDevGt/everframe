@@ -35,26 +35,25 @@ Details in [docs/performance/methodology.md](docs/performance/methodology.md).
 
 ## Result format
 
+`first-world --bench <scenario> --json` prints one JSON document (`schema` 1; bump on any rename or removal):
+
 ```json
-{
-  "schema": 1,
-  "engine_version": "0.1.0",
-  "git_commit": "<hash>",
-  "scenario": "level2/tilemap-particles",
-  "backend": "software",
-  "resolution": [640, 360],
-  "hardware": { "cpu": "<model>", "arch": "aarch64", "cores": 4, "ram_mib": 1024, "os": "<os>", "gpu": "none" },
-  "config": { "tick_rate": 60, "vsync": false, "seed": 12345 },
-  "results": {
-    "fps_avg": 0, "fps_1pct_low": 0, "frame_ms_avg": 0,
-    "sim_ms_avg": 0, "render_ms_avg": 0,
-    "rss_peak_mib": 0, "allocs_per_frame": 0
-  },
-  "notes": ""
-}
+{"schema":1,
+ "runs":[{
+   "engine_version":"0.2.0-dev","git_commit":"<12 hex>","git_dirty":false,"release_build":true,
+   "cpu_model":"<model>","arch":"aarch64","os":"Linux <kernel>","logical_cpus":4,"total_memory_mib":416,
+   "backend":"software","mode":"headless","scenario":"workload",
+   "width":320,"height":180,"scale":1,"sprites":400,"orbs":200,"seed":1,
+   "frames":600,"warmup_frames":60,"wall_s":0.0,
+   "avg_fps":0,"one_percent_low_fps":null,"frame_ms_avg":0,"frame_ms_max":0,
+   "sim_ms_avg":0,"render_ms_avg":0,"present_ms_avg":null,
+   "sprites_drawn_last_frame":0,"framebuffer_bytes":0,
+   "allocs_per_frame":null,"alloc_bytes_per_frame":null,
+   "rss_end_bytes":0,"peak_rss_bytes":0,"timer_overhead_ns":0}],
+ "summary":{"runs":1,"avg_fps_median":0,"avg_fps_min":0,"avg_fps_max":0}}
 ```
 
-Zero values are placeholders, **not results**.
+The zeros above are **placeholders, not results**. `null` means "not measured / not applicable" (for example allocation counters without `--features alloc-stats`, or `1%` low with fewer than 100 frames). `peak_rss_bytes` is the whole process's `VmHWM` since start (libraries, window client, runtime): **not** memory allocated by the runtime. `alloc_bytes_per_frame` and `allocs_per_frame` come only from the `dhat` build, which slows timing; never mix its FPS with the normal build's. `timer_overhead_ns` is the cost of one `Instant::now()`; the frame timing performs about four per frame (measured 17 ns each on the dev PC, about 0.1 % of a 66 µs baseline frame). With `--runs N`, runs share one process, so `peak_rss_bytes` is cumulative; use separate processes if an isolated peak is needed.
 
 ## Reproducibility
 
@@ -170,18 +169,96 @@ Allocation counts come from `first-world --features alloc-stats` (the `dhat` cou
 Not measured in this refactor: energy, peak RSS, allocation *bytes*, anything on ARM64 (compiled only).
 
 ### Limitations
-- One machine, one OS, one CPU class; no ARM, no low-memory, no old hardware. ARM64 was only cross-compiled.
+- The x86_64 tables come from one desktop machine; ARM is covered only by the Raspberry Pi Zero 2 W section, headless, 320x180. No old x86 hardware.
 - 3 repetitions instead of ≥5; 600 frames (milliseconds to seconds of wall time) instead of 60 s runs. At 13,000+ FPS a run lasts well under a second, so thermal effects are invisible.
 - Headless mode excludes presentation and window-system scaling; real demo frame time also includes those.
 - 1% low is computed over the 600 measured frames (6 slowest); it reflects scheduler noise on a desktop OS.
 - "Allocations per frame" is measured only with the optional `alloc-stats` build (`dhat`), not in the default binary used for the timing tables.
-- Peak RSS is not recorded; RSS at the end of the run is.
+- Peak RSS (`VmHWM`) and allocation bytes are recorded since 0.2-dev (the 0.1 tables above predate them).
 - The window title/overlay figures include the 60 FPS pacing sleep unless `--uncapped` is used.
+
+## Results: 0.2-dev regression check (x86_64 only)
+
+Purpose: show that the 0.2 changes (assets, input, report code) did not change rendering cost. Renderer and scene code are byte-identical to the baseline commit (`git diff` of `crates/everframe-render` and `scene.rs` is empty).
+
+- Hardware: AMD Ryzen 7 9800X3D (8C/16T), 60641 MiB, Linux 7.0.0-44-generic, governor `performance`, desktop session running. Not a low-power device.
+- Build: release (thin LTO, codegen-units 1), `rustc 1.99.1`, backend software, headless, 320x180, seed 1, 600 measured frames, 60 warm-up, single thread, `nice -n 10`, CPU use capped by the project policy (about half the cores idle).
+- Before: commit `209a4bb`, **1 run** per scenario. After: 0.2-dev working tree (based on `209a4bb`, uncommitted at measurement), **5 runs** per scenario, median.
+
+| Scenario | Before avg FPS (1 run) | After median avg FPS (5 runs, min–max) | After 1% low (5 runs) | After peak RSS | Allocs/frame (`alloc-stats`) |
+|---|---|---|---|---|---|
+| baseline | 15063.4 | 15268.4 (14934.3–15649.9) | 10222–13570 | 4.2 MiB | — |
+| workload (400 sprites, 200 orbs) | 3110.6 | 3115.6 (3102.2–3174.5) | 2020–2845 | 4.4 MiB | 0.000, 0.0 bytes |
+| stress (10000 sprites, 500 orbs) | 191.6 | 191.7 (190.7–192.3) | 145–156 | 4.6 MiB | — |
+
+Reading: differences (+1.4 %, +0.2 %, +0.05 %) are inside the 5-run spread of the baseline scenario (±2.4 %); **no regression detected**, no improvement claimed. Rendered images: the `--screenshot` baseline-scenario PPM has the identical SHA-256 before and after (`0dd45006…`); other scenes were not re-hashed because the code path is unchanged. This says nothing about ARM or low-power CPUs.
+
+## Results: Raspberry Pi Zero 2 W (first real-hardware measurement)
+
+- Hardware: Raspberry Pi Zero 2 W Rev 1.0, BCM2837 (Cortex-A53) 4 cores at 1.0 GHz (`ondemand` governor, current = max = 1000000 kHz), 415 MiB usable RAM (425116 kB) + 415 MiB swap, Debian GNU/Linux 13 (trixie) aarch64, kernel 6.18.50+rpt-rpi-v8.
+- Software: Everframe 0.2.0-dev, commit `a8580f2e0e77` (clean tree), native release build (`cargo 1.100.0`; thin LTO, codegen-units 1, `debug = 1`), binary SHA-256 `80d7ae06…5bb5`.
+- Config: backend software, headless (no present), single thread, 320x180 (x1), seed 1, warm-up 120 frames, 5 runs per scenario in separate invocations of `scripts/bench-protocol.sh` (one process per scenario, runs inside it), measured frames 1200 (baseline, workload) and 300 (stress). Run started 2026-12-03T00:12:47Z. `vcgencmd get_throttled` = `0x0` before and after; 48.3 °C at start, end temperature not recorded; load average 0.00–0.17 at start. No other workloads were started deliberately; background services were not inventoried.
+
+| Scenario | Avg FPS, 5 runs | Median | 1% low FPS, 5 runs | Frame ms avg (run 1) | Peak RSS (last run) | x86_64 median (above) | Ratio |
+|---|---|---|---|---|---|---|---|
+| baseline | 740.3, 741.3, 743.1, 743.0, 742.5 | 742.5 | 655, 645, 660, 663, 665 | 1.35 | 2.9 MiB | 15268.4 | 20.6x |
+| workload (400 sprites, 200 orbs) | 221.4, 223.1, 222.9, 222.9, 222.6 | 222.9 | 202, 207, 205, 206, 207 | 4.52 | 3.0 MiB | 3115.6 | 14.0x |
+| stress (10000 sprites, 500 orbs) | 16.6 x5 | 16.6 | 16 x5 | 60.23 | 3.3 MiB | 191.7 | 11.5x |
+
+Reading:
+- Repeatability is tight (spread within about 0.5 % of the median per scenario), thermal throttling did not occur, and process memory stays about 3 MiB (peak RSS is whole-process `VmHWM`, not runtime-allocated memory).
+- Rendering budget: at 60 FPS a frame has 16.7 ms. Baseline (1.35 ms) and workload (4.52 ms) are well inside it for the **render + simulation cost at 320x180 without presenting**; stress (60 ms) is not. This excludes window presentation, which was **not measured on the device**, so it is not evidence that the demo runs at 60 FPS there.
+- The Pi is 11–21x slower than the desktop in these scenarios (the ratio shrinks as sprite work dominates). Different CPU, memory system and clock: the ratios are descriptive, not a model.
+- Rendered output: `--screenshot` with seed 1 and 120 frames gives the same SHA-256 on the Pi and on x86_64: baseline scenario `0dd45006ed49d99a875da46dc6dc58c774df66fcf29f5421bfb9814cb2c1fbb8`, workload scenario `ff6ee936e4674c3d4f4017fe99c4177d310b7e7e22bfd0ae8a8dd01d848aa20d`. The stress scenario was not compared.
+- Allocation counters on the device: see "Allocations on the Pi" below. Not done in this section: windowed benchmark and the 640x360 and 960x540 resolutions (see the windowed sections). Timer overhead there is about 95 ns per `Instant::now()` (about 0.03 % of the 1.35 ms baseline frame).
+- Raw files are archived in [docs/performance/results/2026-12-03-a8580f2e0e77-raspberry-pi-zero-2-w/](docs/performance/results/2026-12-03-a8580f2e0e77-raspberry-pi-zero-2-w/README.md) (`environment.txt`, three JSON files). The windowed runs below were printed as text and are not archived as JSON.
+
+## Results: Raspberry Pi Zero 2 W, windowed (presentation included)
+
+Same device, binary (`a8580f2e0e77`) and conditions as the headless section, plus: `xvfb-run -a first-world --bench workload --window --frames 300 --runs 3` (uncapped; window 960x540, internal 320x180, so `minifb` scales 3x on the CPU; **virtual display, Xvfb**, which shares the 4 cores with the demo). 3 runs in one process, 300 measured frames, 60 warm-up.
+
+| Run | Avg FPS | 1% low | Frame ms avg / max | Render ms | Present ms |
+|---|---|---|---|---|---|
+| 1 | 62.3 | 58.7 | 16.055 / 17.342 | 4.645 | 11.375 |
+| 2 | 62.6 | 59.9 | 15.980 / 16.807 | 4.655 | 11.291 |
+| 3 | 62.4 | 54.9 | 16.038 / 18.290 | 4.675 | 11.329 |
+
+Reading:
+- Presentation is about 70 % of the frame (11.3 ms of 16.0 ms); simulation plus render is unchanged from the headless run (4.5 ms).
+- Uncapped throughput is 62.4 FPS median, only about 0.6 ms of slack under the 60 FPS budget (16.7 ms), and 1% low is 54.9–59.9 FPS: **at 60 Hz this scenario would drop occasional frames on this setup**.
+- Cause not established. Candidates (*hypotheses*, not measured): CPU upscaling 320x180 to 960x540 inside `minifb`; copying the image to Xvfb over a socket; Xvfb competing for CPU. A real display may behave differently, so this neither bounds nor predicts it. `--window-size` was added to separate them (1:1 vs scaled).
+- For comparison, the same measurement was not repeated on x86_64 here, except a single non-official check: 320x180 window, `--frames 200`, Xvfb: present 3.7 ms, render 0.33 ms.
+
+### Presentation cost isolated (same device, Xvfb, `--runs 3`, 300 frames, commit `e301600`)
+
+Binary rebuilt natively from `e301600` (adds `--window-size`; rendering code unchanged). Same conditions as above. Medians of 3 runs; per-run values in parentheses.
+
+| Variant | Internal res | Window | Avg FPS | 1% low FPS | Render ms | Present ms | Frame ms (1000/FPS) |
+|---|---|---|---|---|---|---|---|
+| 960x540 window (previous table, commit `a8580f2`) | 320x180 | 960x540 | 62.4 | 54.9–59.9 | 4.65 | 11.3 | 16.0 |
+| A | 320x180 | 320x180 (1:1) | 162.8 (150.6, 162.8, 163.0) | 142.5–155.6 | 4.64 | 1.47 (1.96, 1.47, 1.47) | 6.1 |
+| B (demo defaults) | 640x360 | 960x540 | 31.0 (30.9, 31.0, 31.0) | 29.6–30.0 | 20.75 | 11.50 (11.53, 11.50, 11.42) | 32.3 |
+| C | 640x360 | 640x360 (1:1) | 38.4 (37.5, 38.4, 38.4) | 31.1–37.2 | 20.76 | 5.26 (5.85, 5.23, 5.26) | 26.0 |
+
+Findings (measured on this device, Xvfb; a physical display is untested):
+- **Presentation cost follows the window's pixel count, not the internal resolution:** 1.47 ms / 57,600 px = 25 ns per window pixel (A), 5.26 ms / 230,400 px = 23 ns (C), 11.3 ms / 518,400 px = 22 ns (960x540). Three points on a near-line; the scaling is not an extra cost visible here (A vs the 960x540 row differ in window pixels by 9x and in cost by about 7.7x). This does not separate `minifb`'s CPU scaling from the transfer to Xvfb: both grow with window pixels.
+- **Render cost follows the internal pixel count:** 4.64 ms at 320x180 vs 20.76 ms at 640x360 (4.5x for 4x the pixels).
+- **The demo's default (internal 640x360, window 960x540, variant B) runs about 31 FPS on this device**, not 60: render alone (20.8 ms) exceeds the 16.7 ms budget.
+- **320x180 internal in a 960x540 window runs 62 FPS uncapped with 0.6 ms slack and a 1% low below 60.** The best measured presentation is 1:1: 320x180 gives 162.8 FPS uncapped.
+- Run 1 of A was slower (150.6 FPS, present 1.96 ms); runs 2–3 match each other. Noise source not investigated.
+- **Variant D** (320x180 internal, 640x360 window, 3 runs, same conditions; the *hypothesis* of ~100 FPS above held): avg FPS 101.2 median (95.4, 101.2, 101.8), 1% low 85.0–96.3, render 4.66 ms, present 5.15 ms (5.79, 5.15, 5.12). This is the best measured setup on this device that is not 1:1 at 320x180, with the window at twice the internal size; the 1% low stays above 60 FPS in all 3 runs, 8 ms of slack against the 16.7 ms budget.
+- Not measured: a physical display, 960x540 internal.
+
+### Allocations on the Pi (`alloc-stats`)
+
+`cargo run -j1 --release -p first-world --features alloc-stats -- --bench workload --frames 600` on the Raspberry Pi Zero 2 W (commit `4471b7c7917a`, clean tree, otherwise the conditions above): **`allocs/frame` 0.000 and `alloc bytes/frame` 0.0** over 600 measured frames, workload scenario, headless, 320x180, seed 1. Same result as on x86_64. This is a separate build with the `dhat` allocator; its 220.0 FPS is **not** a performance result (the counter slows timing). The renderer and scene code are identical between `a8580f2` and `4471b7c`. Baseline and stress were not run with the counter on the device.
 
 ## To do
 
-- [ ] Define the final machine-readable result format (0.1 prints a human-readable text report; the JSON schema above is not implemented).
-- [ ] Add peak RSS measurement and allocation bytes; add allocations-per-frame to the machine-readable result.
-- [ ] Run on real low-power hardware (Raspberry Pi) and publish the result, even if it is bad.
+- [x] Machine-readable result format (`schema` 1), peak RSS and allocation bytes: implemented in 0.2-dev.
+- [x] Run on real low-power hardware (Raspberry Pi Zero 2 W) with `scripts/bench-protocol.sh` (headless; see above).
+- [x] On the Pi: windowed benchmark in Xvfb at window 960x540 (above).
+- [x] On the Pi: presentation cost isolated (variants A–D) and `alloc-stats` (0 allocations per frame, workload).
+- [ ] A physical display (everything windowed was measured on Xvfb); `alloc-stats` for baseline/stress on the device.
 - [ ] Choose an initial set of physical hardware.
 - [ ] Define the energy-measurement method (RAPL, USB meter, etc.).

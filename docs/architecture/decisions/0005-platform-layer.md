@@ -7,7 +7,7 @@
 SDL2 is the initial candidate; pure-Rust alternatives and in-house layers exist. See the comparison in [input-platform](../input-platform.md). 0.1 needs only: a window, a way to push a CPU `u32` framebuffer scaled to the window, and keyboard state. No audio, gamepad or touch.
 
 ## Decision
-**For 0.1 only:** use `minifb` 0.28 (MIT OR Apache-2.0), X11 backend by default, native Wayland behind the `wayland` feature of `everframe-platform`. The core crates do not depend on it; only `everframe-platform` does, behind a small API (`Window::new`, `present`, `poll_input`, `is_open`).
+**For 0.1 only:** use `minifb` 0.28 (MIT OR Apache-2.0), X11 backend by default, native Wayland behind the `wayland` feature of `everframe-platform`. The core crates do not depend on it; only `everframe-platform` does, behind a small API (`Window::new`, `present`, `poll` (keyboard, mouse, size, focus, close; replaced `poll_input` in 0.2), `is_open`).
 
 Why, from what was actually checked on the development machine:
 - **SDL2 was not evaluated.** The SDL2 development package is not installed here; using the `sdl2` crate would need either a system install or a bundled C build (CMake + C toolchain) — more setup, a C dependency in a Rust-only core, and cross-compiling complexity. That is a reason to try `minifb` first, not evidence that SDL2 is worse.

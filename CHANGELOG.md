@@ -22,6 +22,7 @@ Based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning wi
 - Pi windowed benchmark on Xvfb (workload, 960x540 window): 62.4 FPS median uncapped, present 11.3 ms + render 4.65 ms per frame; 1% low 54.9–59.9, so 60 Hz would drop frames in this setup. New `--window-size WxH` to isolate presentation cost.
 - Pi presentation cost follows window pixels (~22–25 ns per window pixel on Xvfb); render cost follows internal pixels. The demo's default (640x360 internal, 960x540 window) measured 31 FPS on the Pi; 320x180 internal in a 960x540 window 62 FPS uncapped; 320x180 1:1 162.8 FPS.
 - Pi, internal 320x180 with a 640x360 window: 101.2 FPS median, 1% low 85–96, render 4.66 ms + present 5.15 ms (confirms the window-pixels model).
+- Pi `alloc-stats` (workload, commit `4471b7c`): 0.000 allocations and 0.0 bytes per frame. Raw benchmark results archived under `docs/performance/results/`.
 - **Not verified:** a physical display, presentation cost on a real screen and input on ARM64 hardware; `alloc-stats` on ARM64; a physical X session; Wayland.
 
 ### Added

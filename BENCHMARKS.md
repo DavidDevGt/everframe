@@ -210,8 +210,8 @@ Reading:
 - Rendering budget: at 60 FPS a frame has 16.7 ms. Baseline (1.35 ms) and workload (4.52 ms) are well inside it for the **render + simulation cost at 320x180 without presenting**; stress (60 ms) is not. This excludes window presentation, which was **not measured on the device**, so it is not evidence that the demo runs at 60 FPS there.
 - The Pi is 11–21x slower than the desktop in these scenarios (the ratio shrinks as sprite work dominates). Different CPU, memory system and clock: the ratios are descriptive, not a model.
 - Rendered output: `--screenshot` with seed 1 and 120 frames gives the same SHA-256 on the Pi and on x86_64: baseline scenario `0dd45006ed49d99a875da46dc6dc58c774df66fcf29f5421bfb9814cb2c1fbb8`, workload scenario `ff6ee936e4674c3d4f4017fe99c4177d310b7e7e22bfd0ae8a8dd01d848aa20d`. The stress scenario was not compared.
-- Not done on the device: allocation counters (`alloc-stats`), windowed benchmark (`--window`), 640x360 and 960x540 resolutions, interactive demo. Timer overhead there is about 95 ns per `Instant::now()` (about 0.03 % of the 1.35 ms baseline frame).
-- Raw JSON stays on the device; only the summary above was transcribed. `<TBD: archive the JSON files under docs/performance/results/>`.
+- Allocation counters on the device: see "Allocations on the Pi" below. Not done in this section: windowed benchmark and the 640x360 and 960x540 resolutions (see the windowed sections). Timer overhead there is about 95 ns per `Instant::now()` (about 0.03 % of the 1.35 ms baseline frame).
+- Raw files are archived in [docs/performance/results/2026-12-03-a8580f2e0e77-raspberry-pi-zero-2-w/](docs/performance/results/2026-12-03-a8580f2e0e77-raspberry-pi-zero-2-w/README.md) (`environment.txt`, three JSON files). The windowed runs below were printed as text and are not archived as JSON.
 
 ## Results: Raspberry Pi Zero 2 W, windowed (presentation included)
 
@@ -249,11 +249,16 @@ Findings (measured on this device, Xvfb; a physical display is untested):
 - **Variant D** (320x180 internal, 640x360 window, 3 runs, same conditions; the *hypothesis* of ~100 FPS above held): avg FPS 101.2 median (95.4, 101.2, 101.8), 1% low 85.0–96.3, render 4.66 ms, present 5.15 ms (5.79, 5.15, 5.12). This is the best measured setup on this device that is not 1:1 at 320x180, with the window at twice the internal size; the 1% low stays above 60 FPS in all 3 runs, 8 ms of slack against the 16.7 ms budget.
 - Not measured: a physical display, 960x540 internal.
 
+### Allocations on the Pi (`alloc-stats`)
+
+`cargo run -j1 --release -p first-world --features alloc-stats -- --bench workload --frames 600` on the Raspberry Pi Zero 2 W (commit `4471b7c7917a`, clean tree, otherwise the conditions above): **`allocs/frame` 0.000 and `alloc bytes/frame` 0.0** over 600 measured frames, workload scenario, headless, 320x180, seed 1. Same result as on x86_64. This is a separate build with the `dhat` allocator; its 220.0 FPS is **not** a performance result (the counter slows timing). The renderer and scene code are identical between `a8580f2` and `4471b7c`. Baseline and stress were not run with the counter on the device.
+
 ## To do
 
 - [x] Machine-readable result format (`schema` 1), peak RSS and allocation bytes: implemented in 0.2-dev.
 - [x] Run on real low-power hardware (Raspberry Pi Zero 2 W) with `scripts/bench-protocol.sh` (headless; see above).
 - [x] On the Pi: windowed benchmark in Xvfb at window 960x540 (above).
-- [ ] On the Pi: `--window-size 320x180` (1:1) and 640x360 internal to find what dominates presentation; `alloc-stats`; a physical display.
+- [x] On the Pi: presentation cost isolated (variants A–D) and `alloc-stats` (0 allocations per frame, workload).
+- [ ] A physical display (everything windowed was measured on Xvfb); `alloc-stats` for baseline/stress on the device.
 - [ ] Choose an initial set of physical hardware.
 - [ ] Define the energy-measurement method (RAPL, USB meter, etc.).

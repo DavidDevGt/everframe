@@ -229,6 +229,25 @@ Reading:
 - Cause not established. Candidates (*hypotheses*, not measured): CPU upscaling 320x180 to 960x540 inside `minifb`; copying the image to Xvfb over a socket; Xvfb competing for CPU. A real display may behave differently, so this neither bounds nor predicts it. `--window-size` was added to separate them (1:1 vs scaled).
 - For comparison, the same measurement was not repeated on x86_64 here, except a single non-official check: 320x180 window, `--frames 200`, Xvfb: present 3.7 ms, render 0.33 ms.
 
+### Presentation cost isolated (same device, Xvfb, `--runs 3`, 300 frames, commit `e301600`)
+
+Binary rebuilt natively from `e301600` (adds `--window-size`; rendering code unchanged). Same conditions as above. Medians of 3 runs; per-run values in parentheses.
+
+| Variant | Internal res | Window | Avg FPS | 1% low FPS | Render ms | Present ms | Frame ms (1000/FPS) |
+|---|---|---|---|---|---|---|---|
+| 960x540 window (previous table, commit `a8580f2`) | 320x180 | 960x540 | 62.4 | 54.9–59.9 | 4.65 | 11.3 | 16.0 |
+| A | 320x180 | 320x180 (1:1) | 162.8 (150.6, 162.8, 163.0) | 142.5–155.6 | 4.64 | 1.47 (1.96, 1.47, 1.47) | 6.1 |
+| B (demo defaults) | 640x360 | 960x540 | 31.0 (30.9, 31.0, 31.0) | 29.6–30.0 | 20.75 | 11.50 (11.53, 11.50, 11.42) | 32.3 |
+| C | 640x360 | 640x360 (1:1) | 38.4 (37.5, 38.4, 38.4) | 31.1–37.2 | 20.76 | 5.26 (5.85, 5.23, 5.26) | 26.0 |
+
+Findings (measured on this device, Xvfb; a physical display is untested):
+- **Presentation cost follows the window's pixel count, not the internal resolution:** 1.47 ms / 57,600 px = 25 ns per window pixel (A), 5.26 ms / 230,400 px = 23 ns (C), 11.3 ms / 518,400 px = 22 ns (960x540). Three points on a near-line; the scaling is not an extra cost visible here (A vs the 960x540 row differ in window pixels by 9x and in cost by about 7.7x). This does not separate `minifb`'s CPU scaling from the transfer to Xvfb: both grow with window pixels.
+- **Render cost follows the internal pixel count:** 4.64 ms at 320x180 vs 20.76 ms at 640x360 (4.5x for 4x the pixels).
+- **The demo's default (internal 640x360, window 960x540, variant B) runs about 31 FPS on this device**, not 60: render alone (20.8 ms) exceeds the 16.7 ms budget.
+- **320x180 internal in a 960x540 window runs 62 FPS uncapped with 0.6 ms slack and a 1% low below 60.** The best measured presentation is 1:1: 320x180 gives 162.8 FPS uncapped.
+- Run 1 of A was slower (150.6 FPS, present 1.96 ms); runs 2–3 match each other. Noise source not investigated.
+- Not measured: internal 320x180 with a 640x360 window (expected near 4.6 + 5.3 ms, ~100 FPS: *hypothesis*), a physical display, 960x540 internal.
+
 ## To do
 
 - [x] Machine-readable result format (`schema` 1), peak RSS and allocation bytes: implemented in 0.2-dev.

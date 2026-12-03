@@ -20,6 +20,7 @@ Based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning wi
 - Raspberry Pi Zero 2 W (aarch64, 2026-12-03, commit `a8580f2`): native build, 98 tests pass, benchmark protocol 3 x 5 runs headless (median 742.5 / 222.9 / 16.6 FPS), renderer output hashes identical to x86_64. See BENCHMARKS.md.
 - Same device, windowed demo on a virtual display (Xvfb + openbox, `TEST_SLOW=3`): 5/5 functional checks pass, same events as x86_64; peak RSS Xvfb 16 MB, openbox 18 MB, demo 8 MB.
 - Pi windowed benchmark on Xvfb (workload, 960x540 window): 62.4 FPS median uncapped, present 11.3 ms + render 4.65 ms per frame; 1% low 54.9–59.9, so 60 Hz would drop frames in this setup. New `--window-size WxH` to isolate presentation cost.
+- Pi presentation cost follows window pixels (~22–25 ns per window pixel on Xvfb); render cost follows internal pixels. The demo's default (640x360 internal, 960x540 window) measured 31 FPS on the Pi; 320x180 internal in a 960x540 window 62 FPS uncapped; 320x180 1:1 162.8 FPS.
 - **Not verified:** a physical display, presentation cost on a real screen and input on ARM64 hardware; `alloc-stats` on ARM64; a physical X session; Wayland.
 
 ### Added

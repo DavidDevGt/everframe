@@ -7,9 +7,15 @@ loss releases held keys, focus regain does not fabricate presses, Esc exits 0.
 This is x86_64/X11 *virtual display* evidence, not physical hardware.
 
 Usage: python3 scripts/xvfb-functional-test.py [path/to/first-world]
+Env:   TEST_SLOW=<factor> multiplies every wait (use 3 on a Raspberry Pi Zero 2 W).
+Also prints the peak RSS (VmHWM) of Xvfb, openbox and the demo.
 Requires: Xvfb, openbox, libX11 + libXtst (loaded with ctypes; stdlib only).
 """
 import ctypes, os, subprocess, sys, time
+
+SLOW = float(os.environ.get("TEST_SLOW", "1"))
+_sleep = time.sleep
+def nap(t): _sleep(t * SLOW)
 
 BIN = sys.argv[1] if len(sys.argv) > 1 else "target/release/first-world"
 DISPLAY = ":97"
@@ -37,11 +43,11 @@ def fail(msg):
     print("FAIL:", msg); cleanup(); sys.exit(1)
 
 procs.append(subprocess.Popen(["Xvfb", DISPLAY, "-screen", "0", "1280x800x24"], stderr=subprocess.DEVNULL))
-time.sleep(1.0)
+nap(1.0)
 dpy = ctypes.c_void_p(x11.XOpenDisplay(None))
 if not dpy.value: fail("cannot open Xvfb display")
 procs.append(subprocess.Popen(["openbox"], stderr=subprocess.DEVNULL))
-time.sleep(1.0)
+nap(1.0)
 root = x11.XDefaultRootWindow(dpy)
 
 def key(name, down):
@@ -51,7 +57,7 @@ def move(x, y):
     xtst.XTestFakeMotionEvent(dpy, 0, x, y, 0); x11.XFlush(dpy)
 def button(n, down):
     xtst.XTestFakeButtonEvent(dpy, n, 1 if down else 0, 0); x11.XFlush(dpy)
-def pause(t=0.4): time.sleep(t)
+def pause(t=0.4): nap(t)
 
 def find_window(name):
     # Walk the tree (the WM reparents into frames) for a window titled `name`.
@@ -69,7 +75,7 @@ def find_window(name):
 
 demo = subprocess.Popen([BIN, "--log-events", "--overlay"], stderr=subprocess.PIPE, text=True)
 procs.append(demo)
-time.sleep(2.0)
+nap(2.0)
 win = find_window("Everframe - The First World")
 if not win: fail("demo window not found")
 
@@ -85,12 +91,22 @@ x11.XMapWindow(dpy, ctypes.c_ulong(other)); x11.XFlush(dpy); pause(0.5)
 x11.XSetInputFocus(dpy, ctypes.c_ulong(other), 1, 0); x11.XFlush(dpy); pause(0.8)
 x11.XSetInputFocus(dpy, ctypes.c_ulong(win), 1, 0); x11.XRaiseWindow(dpy, ctypes.c_ulong(win)); x11.XFlush(dpy); pause(0.8)
 key("d", False); pause()
+def peak_rss(proc):
+    try:
+        for l in open(f"/proc/{proc.pid}/status"):
+            if l.startswith("VmHWM:"): return l.split()[1] + " kB"
+    except OSError: pass
+    return "unavailable"
+mem = {"Xvfb": peak_rss(procs[0]), "openbox": peak_rss(procs[1]), "first-world": peak_rss(demo)}
 # 4. Esc quits cleanly.
 key("Escape", True); pause(0.1); key("Escape", False)
 try: code = demo.wait(5)
 except subprocess.TimeoutExpired: fail("demo did not exit on Esc")
 log = demo.stderr.read()
 print(log)
+print("peak RSS before exit:", mem)
+try: print("MemAvailable:", [l.split()[1] for l in open("/proc/meminfo") if l.startswith("MemAvailable")][0], "kB")
+except OSError: pass
 
 checks = [
     ("click event inside the picture", "event: click " in log),

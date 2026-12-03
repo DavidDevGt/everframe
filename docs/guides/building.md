@@ -53,6 +53,13 @@ The demo loads `cursor.png` and `burst.png` from `--assets <DIR>`; by default it
 ## Window size
 `--window-size WxH` sets the window (default 960x540). When it differs from the internal resolution, `minifb` scales on the CPU; use the internal size for 1:1 presentation.
 
+## Slow devices (measured on a Raspberry Pi Zero 2 W, Xvfb)
+Cost scales with pixels: render with the internal resolution, presentation with the window size. Measured there (workload scenario, uncapped; see [BENCHMARKS.md](../../BENCHMARKS.md)): the demo defaults (internal 640x360, window 960x540) reach about 31 FPS; internal 320x180 with a 640x360 window reaches about 101 FPS (1% low 85–96). For such devices start with:
+```sh
+./first-world --res 1 --window-size 640x360 --overlay
+```
+This is measured on one device against a virtual display; a physical display is untested.
+
 ## Benchmarks as JSON
 `first-world --bench workload --runs 5 --json` or the full protocol `scripts/bench-protocol.sh` ([methodology](../performance/methodology.md)).
 

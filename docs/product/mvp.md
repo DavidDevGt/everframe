@@ -90,7 +90,7 @@ Audio, gamepad, tilemap data structure, bilinear filtering, dirty rectangles, in
 3. Demo run and functionally verified on at least one **physical ARM64** device, and the benchmark protocol (3 scenarios x 5 runs) filed with `environment.txt`. **Met on a virtual display:** protocol run and results recorded (raw JSON not yet archived in the repo); demo window, input and events verified on the Pi against Xvfb. **Not met on a physical display.**
 4. Compatibility matrix updated from that evidence. **Met** for what was run (virtual display, not a physical one).
 
-**0.2 is nearly complete** with one caveat to decide: whether the virtual-display result is accepted for criterion 3, or a physical display run is required. Also open: presentation cost on the device, `alloc-stats` on ARM, archiving the raw JSON.
+**0.2 is nearly complete.** Measured on the Pi (Xvfb): the demo's default settings run about 31 FPS, while `--res 1 --window-size 640x360` runs about 101 FPS; the defaults are not suited to this device and are documented, not changed. One caveat to decide: whether the virtual-display result is accepted for criterion 3, or a physical display run is required. Also open: presentation cost on the device, `alloc-stats` on ARM, archiving the raw JSON.
 
 ## Implementation status of 0.1 (prototype, unreleased)
 

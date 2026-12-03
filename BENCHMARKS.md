@@ -246,7 +246,8 @@ Findings (measured on this device, Xvfb; a physical display is untested):
 - **The demo's default (internal 640x360, window 960x540, variant B) runs about 31 FPS on this device**, not 60: render alone (20.8 ms) exceeds the 16.7 ms budget.
 - **320x180 internal in a 960x540 window runs 62 FPS uncapped with 0.6 ms slack and a 1% low below 60.** The best measured presentation is 1:1: 320x180 gives 162.8 FPS uncapped.
 - Run 1 of A was slower (150.6 FPS, present 1.96 ms); runs 2–3 match each other. Noise source not investigated.
-- Not measured: internal 320x180 with a 640x360 window (expected near 4.6 + 5.3 ms, ~100 FPS: *hypothesis*), a physical display, 960x540 internal.
+- **Variant D** (320x180 internal, 640x360 window, 3 runs, same conditions; the *hypothesis* of ~100 FPS above held): avg FPS 101.2 median (95.4, 101.2, 101.8), 1% low 85.0–96.3, render 4.66 ms, present 5.15 ms (5.79, 5.15, 5.12). This is the best measured setup on this device that is not 1:1 at 320x180, with the window at twice the internal size; the 1% low stays above 60 FPS in all 3 runs, 8 ms of slack against the 16.7 ms budget.
+- Not measured: a physical display, 960x540 internal.
 
 ## To do
 

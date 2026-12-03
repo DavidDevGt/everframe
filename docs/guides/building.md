@@ -50,6 +50,9 @@ The demo loads `cursor.png` and `burst.png` from `--assets <DIR>`; by default it
 ## Windowed functional test (virtual display)
 `python3 scripts/xvfb-functional-test.py [binary]` starts Xvfb and openbox, injects a click, a resize, focus loss/regain with a held key and Esc, and checks the `--log-events` output. Needs `Xvfb`, `openbox`, libX11 and libXtst. It is virtual-display evidence, not a physical-hardware result.
 
+## Window size
+`--window-size WxH` sets the window (default 960x540). When it differs from the internal resolution, `minifb` scales on the CPU; use the internal size for 1:1 presentation.
+
 ## Benchmarks as JSON
 `first-world --bench workload --runs 5 --json` or the full protocol `scripts/bench-protocol.sh` ([methodology](../performance/methodology.md)).
 

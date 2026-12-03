@@ -22,6 +22,7 @@ OPTIONS:
   --seed <N>              RNG seed (default 1)
   --runs <N>              bench: repeat the measurement N times in this process (default 1)
   --json                  bench: print machine-readable JSON instead of text
+  --window-size <WxH>     window size in pixels (default 960x540); 320x180 = 1:1, no scaling
   --window                bench: also present each frame in a window (includes present cost)
   --uncapped              demo: do not cap at 60 FPS (uses a full core)
   --overlay               demo: start with the diagnostics overlay visible
@@ -51,6 +52,7 @@ pub struct Args {
     pub log_events: bool,
     pub runs: usize,
     pub json: bool,
+    pub window_size: (usize, usize),
 }
 
 pub fn parse_args() -> Result<Option<Args>, String> {
@@ -70,6 +72,7 @@ pub fn parse_args() -> Result<Option<Args>, String> {
         log_events: false,
         runs: 1,
         json: false,
+        window_size: crate::bench::WINDOW_SIZE,
     };
     let mut it = std::env::args().skip(1);
     let num = |name: &str, v: Option<String>| -> Result<u64, String> {
@@ -118,12 +121,27 @@ pub fn parse_args() -> Result<Option<Args>, String> {
             "--overlay" => a.overlay = true,
             "--runs" => a.runs = num("--runs", it.next())?.clamp(1, 100) as usize,
             "--json" => a.json = true,
+            "--window-size" => {
+                a.window_size = parse_size(&it.next().ok_or("--window-size needs WxH")?)?
+            }
             "--log-events" => a.log_events = true,
             "--assets" => a.assets = Some(it.next().ok_or("--assets needs a directory")?),
             other => return Err(format!("unknown argument '{other}' (try --help)")),
         }
     }
     Ok(Some(a))
+}
+
+/// Parses `WxH` (each 64..=4096).
+fn parse_size(v: &str) -> Result<(usize, usize), String> {
+    let bad = || format!("bad window size '{v}'; use WxH with 64..=4096, e.g. 960x540");
+    let (w, h) = v.split_once('x').ok_or_else(bad)?;
+    let (w, h): (usize, usize) = (w.parse().map_err(|_| bad())?, h.parse().map_err(|_| bad())?);
+    if (64..=4096).contains(&w) && (64..=4096).contains(&h) {
+        Ok((w, h))
+    } else {
+        Err(bad())
+    }
 }
 
 impl Args {
@@ -148,7 +166,21 @@ impl Args {
             warmup: self.warmup,
             seed: self.seed,
             windowed: self.window,
+            window_size: self.window_size,
             screenshot: self.screenshot.clone(),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::parse_size;
+
+    #[test]
+    fn window_size_parsing() {
+        assert_eq!(parse_size("320x180"), Ok((320, 180)));
+        for bad in ["320", "axb", "10x10", "5000x500", "320x", "-1x300", ""] {
+            assert!(parse_size(bad).is_err(), "{bad}");
         }
     }
 }

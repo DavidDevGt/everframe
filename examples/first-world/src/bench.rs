@@ -96,6 +96,7 @@ pub struct BenchConfig {
     pub warmup: usize,
     pub seed: u32,
     pub windowed: bool,
+    pub window_size: (usize, usize),
     pub screenshot: Option<String>,
 }
 
@@ -144,8 +145,8 @@ pub fn run(cfg: &BenchConfig) -> Result<BenchResult, Box<dyn Error>> {
     let mut window = if cfg.windowed {
         Some(Window::new(
             "Everframe benchmark",
-            WINDOW_SIZE.0,
-            WINDOW_SIZE.1,
+            cfg.window_size.0,
+            cfg.window_size.1,
         )?)
     } else {
         None
@@ -325,6 +326,7 @@ mod tests {
             warmup: 5,
             seed: 1,
             windowed: false,
+            window_size: WINDOW_SIZE,
             screenshot: None,
         };
         let r = run(&cfg)?;

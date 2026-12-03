@@ -213,10 +213,27 @@ Reading:
 - Not done on the device: allocation counters (`alloc-stats`), windowed benchmark (`--window`), 640x360 and 960x540 resolutions, interactive demo. Timer overhead there is about 95 ns per `Instant::now()` (about 0.03 % of the 1.35 ms baseline frame).
 - Raw JSON stays on the device; only the summary above was transcribed. `<TBD: archive the JSON files under docs/performance/results/>`.
 
+## Results: Raspberry Pi Zero 2 W, windowed (presentation included)
+
+Same device, binary (`a8580f2e0e77`) and conditions as the headless section, plus: `xvfb-run -a first-world --bench workload --window --frames 300 --runs 3` (uncapped; window 960x540, internal 320x180, so `minifb` scales 3x on the CPU; **virtual display, Xvfb**, which shares the 4 cores with the demo). 3 runs in one process, 300 measured frames, 60 warm-up.
+
+| Run | Avg FPS | 1% low | Frame ms avg / max | Render ms | Present ms |
+|---|---|---|---|---|---|
+| 1 | 62.3 | 58.7 | 16.055 / 17.342 | 4.645 | 11.375 |
+| 2 | 62.6 | 59.9 | 15.980 / 16.807 | 4.655 | 11.291 |
+| 3 | 62.4 | 54.9 | 16.038 / 18.290 | 4.675 | 11.329 |
+
+Reading:
+- Presentation is about 70 % of the frame (11.3 ms of 16.0 ms); simulation plus render is unchanged from the headless run (4.5 ms).
+- Uncapped throughput is 62.4 FPS median, only about 0.6 ms of slack under the 60 FPS budget (16.7 ms), and 1% low is 54.9–59.9 FPS: **at 60 Hz this scenario would drop occasional frames on this setup**.
+- Cause not established. Candidates (*hypotheses*, not measured): CPU upscaling 320x180 to 960x540 inside `minifb`; copying the image to Xvfb over a socket; Xvfb competing for CPU. A real display may behave differently, so this neither bounds nor predicts it. `--window-size` was added to separate them (1:1 vs scaled).
+- For comparison, the same measurement was not repeated on x86_64 here, except a single non-official check: 320x180 window, `--frames 200`, Xvfb: present 3.7 ms, render 0.33 ms.
+
 ## To do
 
 - [x] Machine-readable result format (`schema` 1), peak RSS and allocation bytes: implemented in 0.2-dev.
 - [x] Run on real low-power hardware (Raspberry Pi Zero 2 W) with `scripts/bench-protocol.sh` (headless; see above).
-- [ ] On the Pi: windowed benchmark (presentation cost), `alloc-stats`, higher resolutions.
+- [x] On the Pi: windowed benchmark in Xvfb at window 960x540 (above).
+- [ ] On the Pi: `--window-size 320x180` (1:1) and 640x360 internal to find what dominates presentation; `alloc-stats`; a physical display.
 - [ ] Choose an initial set of physical hardware.
 - [ ] Define the energy-measurement method (RAPL, USB meter, etc.).

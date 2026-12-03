@@ -19,7 +19,8 @@ Based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning wi
 - 98 tests pass (1 ignored); fmt, clippy `-D warnings` (all features), deny, machete clean. Throughput within noise of the 0.1 baseline (BENCHMARKS.md); 0 allocations per frame in the workload scenario. Windowed test on a virtual display (Xvfb + openbox): click, resize, focus loss/regain, Esc.
 - Raspberry Pi Zero 2 W (aarch64, 2026-12-03, commit `a8580f2`): native build, 98 tests pass, benchmark protocol 3 x 5 runs headless (median 742.5 / 222.9 / 16.6 FPS), renderer output hashes identical to x86_64. See BENCHMARKS.md.
 - Same device, windowed demo on a virtual display (Xvfb + openbox, `TEST_SLOW=3`): 5/5 functional checks pass, same events as x86_64; peak RSS Xvfb 16 MB, openbox 18 MB, demo 8 MB.
-- **Not verified:** a physical display, presentation cost and input on ARM64 hardware; `alloc-stats` on ARM64; a physical X session; Wayland.
+- Pi windowed benchmark on Xvfb (workload, 960x540 window): 62.4 FPS median uncapped, present 11.3 ms + render 4.65 ms per frame; 1% low 54.9–59.9, so 60 Hz would drop frames in this setup. New `--window-size WxH` to isolate presentation cost.
+- **Not verified:** a physical display, presentation cost on a real screen and input on ARM64 hardware; `alloc-stats` on ARM64; a physical X session; Wayland.
 
 ### Added
 - PRD v1.0 and foundational documentation (2026-12-02): README, Social Contract, governance, security, architecture, initial ADRs, benchmark methodology, empty compatibility matrix, guides and glossary.

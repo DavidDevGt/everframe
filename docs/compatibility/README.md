@@ -55,7 +55,7 @@ Then file the report per [reporting.md](reporting.md). Check `environment.txt` f
 
 Every limitation discovered is recorded here.
 
-- **ARM64 windowed path: virtual display only.** Window creation, keyboard, mouse, resize and focus ran on the Pi against Xvfb + openbox, never against a physical display, real window manager or GPU path. The cost of presentation on that device has not been measured. The cross-built aarch64 binary (Zig as linker) was not the one measured: the Pi build was native. `qemu-user` was not installed; the hosted ARM64 job in `.github/workflows/ci.yml` would run the tests natively but has never run.
+- **ARM64 windowed path: virtual display only.** Window creation, keyboard, mouse, resize and focus ran on the Pi against Xvfb + openbox, never against a physical display, real window manager or GPU path. Presentation cost on Xvfb was measured (about 11.3 ms per frame at a 960x540 window, see [BENCHMARKS.md](../../BENCHMARKS.md)); on a physical display it was not. The cross-built aarch64 binary (Zig as linker) was not the one measured: the Pi build was native. `qemu-user` was not installed; the hosted ARM64 job in `.github/workflows/ci.yml` would run the tests natively but has never run.
 - **One low-power device only.** The Raspberry Pi Zero 2 W was measured; other ARM boards and old x86 machines were not, and the desktop numbers do not predict them.
 - **Presentation** goes through X11 only (`minifb`); the Wayland feature and other OSes are unverified.
 - The windowed test ran against **Xvfb** (no GPU, no compositor, shared-memory X). Real displays, vsync and window managers were not exercised.

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 //! The interactive windowed demo: input → fixed-step simulation → render → present.
-use crate::bench::{self, PRESETS, SIM_HZ, STEP_NS, WINDOW_SIZE};
+use crate::bench::{self, PRESETS, SIM_HZ, STEP_NS};
 use crate::cli::Args;
 use crate::overlay::{Diag, Overlay};
 use crate::playground::{self, Playground};
@@ -73,7 +73,11 @@ impl Demo {
             .ok_or("resolution preset out of range")?;
         let playground = Playground::load(&playground::assets_dir(args.assets.as_deref()))
             .map_err(|e| format!("{e}\n(use --assets <DIR> to point at the demo assets)"))?;
-        let window = Window::new("Everframe - The First World", WINDOW_SIZE.0, WINDOW_SIZE.1)?;
+        let window = Window::new(
+            "Everframe - The First World",
+            args.window_size.0,
+            args.window_size.1,
+        )?;
         Ok(Self {
             win_size: window.size(),
             focused: window.focused(),

@@ -169,7 +169,7 @@ Allocation counts come from `first-world --features alloc-stats` (the `dhat` cou
 Not measured in this refactor: energy, peak RSS, allocation *bytes*, anything on ARM64 (compiled only).
 
 ### Limitations
-- One machine, one OS, one CPU class; no ARM, no low-memory, no old hardware. ARM64 was only cross-compiled.
+- The x86_64 tables come from one desktop machine; ARM is covered only by the Raspberry Pi Zero 2 W section, headless, 320x180. No old x86 hardware.
 - 3 repetitions instead of ≥5; 600 frames (milliseconds to seconds of wall time) instead of 60 s runs. At 13,000+ FPS a run lasts well under a second, so thermal effects are invisible.
 - Headless mode excludes presentation and window-system scaling; real demo frame time also includes those.
 - 1% low is computed over the 600 measured frames (6 slowest); it reflects scheduler noise on a desktop OS.
@@ -193,9 +193,30 @@ Purpose: show that the 0.2 changes (assets, input, report code) did not change r
 
 Reading: differences (+1.4 %, +0.2 %, +0.05 %) are inside the 5-run spread of the baseline scenario (±2.4 %); **no regression detected**, no improvement claimed. Rendered images: the `--screenshot` baseline-scenario PPM has the identical SHA-256 before and after (`0dd45006…`); other scenes were not re-hashed because the code path is unchanged. This says nothing about ARM or low-power CPUs.
 
+## Results: Raspberry Pi Zero 2 W (first real-hardware measurement)
+
+- Hardware: Raspberry Pi Zero 2 W Rev 1.0, BCM2837 (Cortex-A53) 4 cores at 1.0 GHz (`ondemand` governor, current = max = 1000000 kHz), 415 MiB usable RAM (425116 kB) + 415 MiB swap, Debian GNU/Linux 13 (trixie) aarch64, kernel 6.18.50+rpt-rpi-v8.
+- Software: Everframe 0.2.0-dev, commit `a8580f2e0e77` (clean tree), native release build (`cargo 1.100.0`; thin LTO, codegen-units 1, `debug = 1`), binary SHA-256 `80d7ae06…5bb5`.
+- Config: backend software, headless (no present), single thread, 320x180 (x1), seed 1, warm-up 120 frames, 5 runs per scenario in separate invocations of `scripts/bench-protocol.sh` (one process per scenario, runs inside it), measured frames 1200 (baseline, workload) and 300 (stress). Run started 2026-12-03T00:12:47Z. `vcgencmd get_throttled` = `0x0` before and after; 48.3 °C at start, end temperature not recorded; load average 0.00–0.17 at start. No other workloads were started deliberately; background services were not inventoried.
+
+| Scenario | Avg FPS, 5 runs | Median | 1% low FPS, 5 runs | Frame ms avg (run 1) | Peak RSS (last run) | x86_64 median (above) | Ratio |
+|---|---|---|---|---|---|---|---|
+| baseline | 740.3, 741.3, 743.1, 743.0, 742.5 | 742.5 | 655, 645, 660, 663, 665 | 1.35 | 2.9 MiB | 15268.4 | 20.6x |
+| workload (400 sprites, 200 orbs) | 221.4, 223.1, 222.9, 222.9, 222.6 | 222.9 | 202, 207, 205, 206, 207 | 4.52 | 3.0 MiB | 3115.6 | 14.0x |
+| stress (10000 sprites, 500 orbs) | 16.6 x5 | 16.6 | 16 x5 | 60.23 | 3.3 MiB | 191.7 | 11.5x |
+
+Reading:
+- Repeatability is tight (spread within about 0.5 % of the median per scenario), thermal throttling did not occur, and process memory stays about 3 MiB (peak RSS is whole-process `VmHWM`, not runtime-allocated memory).
+- Rendering budget: at 60 FPS a frame has 16.7 ms. Baseline (1.35 ms) and workload (4.52 ms) are well inside it for the **render + simulation cost at 320x180 without presenting**; stress (60 ms) is not. This excludes window presentation, which was **not measured on the device**, so it is not evidence that the demo runs at 60 FPS there.
+- The Pi is 11–21x slower than the desktop in these scenarios (the ratio shrinks as sprite work dominates). Different CPU, memory system and clock: the ratios are descriptive, not a model.
+- Rendered output: `--screenshot` with seed 1 and 120 frames gives the same SHA-256 on the Pi and on x86_64: baseline scenario `0dd45006ed49d99a875da46dc6dc58c774df66fcf29f5421bfb9814cb2c1fbb8`, workload scenario `ff6ee936e4674c3d4f4017fe99c4177d310b7e7e22bfd0ae8a8dd01d848aa20d`. The stress scenario was not compared.
+- Not done on the device: allocation counters (`alloc-stats`), windowed benchmark (`--window`), 640x360 and 960x540 resolutions, interactive demo. Timer overhead there is about 95 ns per `Instant::now()` (about 0.03 % of the 1.35 ms baseline frame).
+- Raw JSON stays on the device; only the summary above was transcribed. `<TBD: archive the JSON files under docs/performance/results/>`.
+
 ## To do
 
 - [x] Machine-readable result format (`schema` 1), peak RSS and allocation bytes: implemented in 0.2-dev.
-- [ ] Run on real low-power hardware (Raspberry Pi Zero 2 W) with `scripts/bench-protocol.sh` and publish the result, even if it is bad. **Pending hardware access.**
+- [x] Run on real low-power hardware (Raspberry Pi Zero 2 W) with `scripts/bench-protocol.sh` (headless; see above).
+- [ ] On the Pi: windowed benchmark (presentation cost), `alloc-stats`, higher resolutions.
 - [ ] Choose an initial set of physical hardware.
 - [ ] Define the energy-measurement method (RAPL, USB meter, etc.).

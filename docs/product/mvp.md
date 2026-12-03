@@ -79,7 +79,7 @@ Studio/editor, Legacy and Modern GPU backends, Windows and Android support, touc
 | R02-3 | Benchmark result as JSON (`schema` 1) with commit, CPU, peak RSS, alloc blocks/bytes, timer overhead; `--runs N`; `scripts/bench-protocol.sh` | Implemented; x86_64 measured |
 | R02-4 | `first-world` exercises external PNG assets, spritesheet animation, mouse, window events, scaling, diagnostics, offline | Implemented |
 | R02-5 | Compatibility matrix with distinct states | Done |
-| R02-6 | **Run the demo and the benchmark protocol on a physical ARM64 device (Raspberry Pi Zero 2 W)** | **Pending: no device reachable.** Cross-build done; commands ready |
+| R02-6 | Run the demo and the benchmark protocol on a physical ARM64 device (Raspberry Pi Zero 2 W) | **Partly done (2026-12-03):** native build, 98 tests, benchmark protocol (headless) and renderer output hashes equal to x86_64. **Pending:** the interactive demo with a window, input and events on the device |
 
 ### Out of scope (see [P1 evaluation](p1-evaluation-0.2.md))
 Audio, gamepad, tilemap data structure, bilinear filtering, dirty rectangles, interpolation, render commands (ADR-0007), batching, alternative backends, SIMD/threads.
@@ -87,10 +87,10 @@ Audio, gamepad, tilemap data structure, bilinear filtering, dirty rectangles, in
 ### Acceptance criteria for calling 0.2 done
 1. R02-1…R02-5 implemented with tests, `fmt`/`clippy -D warnings`/`test`/`deny`/`machete` clean.
 2. No regression versus the 0.1 baseline in the three scenarios on x86_64 (**met** in this working tree: see BENCHMARKS.md).
-3. Demo run and functionally verified on at least one **physical ARM64** device, and the benchmark protocol (3 scenarios x 5 runs) filed with `environment.txt`. **Not met.**
-4. Compatibility matrix updated from that evidence. **Not met** (ARM64 stays "Cross-compiled").
+3. Demo run and functionally verified on at least one **physical ARM64** device, and the benchmark protocol (3 scenarios x 5 runs) filed with `environment.txt`. **Partly met:** protocol run and results recorded (raw JSON not yet archived in the repo); the **demo with a window and input has not been run on the device**.
+4. Compatibility matrix updated from that evidence. **Met** for what was run; windowed ARM64 stays "not tested".
 
-**0.2 is therefore not complete**; criterion 3 depends on hardware access.
+**0.2 is therefore not complete**; the remaining item is the windowed demo on the device (needs a display).
 
 ## Implementation status of 0.1 (prototype, unreleased)
 
@@ -108,7 +108,7 @@ Honest status as of 2026-12-02. "Verified" means executed, not just compiled.
 | MVP-008 | Done | Internal 320×180 / 640×360 / 960×540 shown in a resizable window (aspect-preserving) |
 | MVP-009 | Done in 0.2-dev | PNG files load through `ImageStore` with limits, validation, sharing and release; ARM execution pending |
 | MVP-010 | Done | FPS, 1% low, frame/sim/render/present ms, sprites, framebuffer bytes, RSS (overlay and `--bench`) |
-| MVP-011 | **Partial** | x86_64 built and run; ARM64 cross-compiled **but never executed** |
+| MVP-011 | **Partial** | x86_64 built and run; ARM64 (Raspberry Pi Zero 2 W) built, tests executed and benchmarked headless in 0.2-dev; windowed demo on ARM64 not run |
 | MVP-012 | Partial | Build/run instructions written and followed by the author only; not tested from a clean environment by someone else |
 
 Launch-demo gaps (still true): no audio; the "tile-based scene" is ground and platforms composed from tiles, not a tilemap data format.

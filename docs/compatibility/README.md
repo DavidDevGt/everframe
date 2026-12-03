@@ -24,8 +24,8 @@ Evidence is for commit `209a4bb` + the uncommitted 0.2-dev working tree (see "Te
 | Platform | Architecture | Highest state reached | Evidence | Not yet reached |
 |---|---|---|---|---|
 | Linux desktop, X11 | x86_64 | Performance measured (headless) · Functionally verified (**Xvfb + openbox virtual display**, not a physical X session) | `cargo test --workspace`; `scripts/xvfb-functional-test.py`; benchmarks below | Physical display, vsync, real window managers other than openbox |
-| Linux | AArch64 | **Cross-compiled** (`cargo zigbuild`, release, ELF aarch64, 2026-12-02) | `file` shows `ELF 64-bit LSB pie executable, ARM aarch64` | Executed, functionally verified, performance measured: **no ARM hardware or emulator was reachable**. Commands ready: `scripts/bench-protocol.sh` |
-| Raspberry Pi Zero 2 W (reference device) | AArch64, Cortex-A53 x4, 512 MB | **Not tested** | — | Everything |
+| Linux | AArch64 | **Performance measured (headless)** on the Raspberry Pi Zero 2 W below. Also cross-compiled from x86_64 (`cargo zigbuild`, ELF aarch64) | Native build and 98 tests on the device; benchmark protocol 3 scenarios x 5 runs; screenshots bit-identical to x86_64 | Windowed demo, keyboard/mouse/focus events, `alloc-stats` run on ARM: **not tested** (not run on the device) |
+| Raspberry Pi Zero 2 W Rev 1.0 (reference device) | AArch64, BCM2837 x4 at 1.0 GHz, 415 MiB usable RAM | **Performance measured (headless)**; Built; Executed (unit and integration tests) | Commit `a8580f2`, 2026-12-03 UTC | **Functionally verified: only the renderer** (output hash equal to x86_64 for 2 scenes). Windowed demo and input untested |
 | Windows | x86_64 | Not tested | — | — |
 | macOS | any | Not tested | — | — |
 | Android | AArch64 | Not tested | — | — |
@@ -36,11 +36,12 @@ Evidence is for commit `209a4bb` + the uncommitted 0.2-dev working tree (see "Te
 |---|---|---|---|---|---|---|
 | Development PC | AMD Ryzen 7 9800X3D (8C/16T) / 60641 MiB | Linux 7.0.0-44-generic x86_64 | `rustc 1.99.1 (58cf8f9c3 2026-10-13)`, release (thin LTO, codegen-units 1) | headless, single-thread, seed 1, 320x180, 600 frames, 60 warm-up, 5 runs, governor `performance` | Performance measured | See "Results: 0.2-dev" in [BENCHMARKS.md](../../BENCHMARKS.md) |
 | Development PC, virtual display | same, Xvfb 1280x800 + openbox | same | same | `first-world --log-events --overlay`, XTest-injected click, resize, focus loss/regain with a held key, Esc | Functionally verified (virtual) | 5/5 checks passed, 2026-12-02 |
+| Raspberry Pi Zero 2 W Rev 1.0 | BCM2837 (Cortex-A53) x4, 1.0 GHz fixed (`ondemand`, cur = max), 415 MiB (425116 kB) + 415 MiB swap | Debian GNU/Linux 13 (trixie) aarch64, kernel 6.18.50+rpt-rpi-v8 | native `cargo 1.100.0`, release (thin LTO, codegen-units 1), build `-j1` (5 min 40 s) | headless, single thread, seed 1, 320x180, `scripts/bench-protocol.sh` FRAMES=1200 (stress 300) RUNS=5 WARMUP=120; `throttled=0x0` before and after; 48.3 °C at start (end temperature not recorded) | Performance measured (headless); Built; Executed | See "Results: Raspberry Pi Zero 2 W" in [BENCHMARKS.md](../../BENCHMARKS.md). Raw JSON files remain on the device: `<TBD: archive under docs/performance/results/>` |
 | Development PC, qemu / Docker ARM64 | — | — | — | binfmt for aarch64 is **not** registered; no image run | Not tested | — |
 
-## How to produce the pending ARM64 result
+## How to produce the remaining ARM64 results
 
-On the device (no Rust needed there), after copying the cross-built binary and `assets/`:
+Done on 2026-12-03: native build, tests, headless benchmark protocol, screenshot hashes. **Still pending:** the interactive demo and input events (needs a display), and the `alloc-stats` run. On the device (no Rust needed if you copy the cross-built binary and `assets/`):
 ```sh
 # build on x86_64:  cargo zigbuild --release --target aarch64-unknown-linux-gnu -p first-world
 # copy (you choose the method), then on the device:
@@ -53,8 +54,8 @@ Then file the report per [reporting.md](reporting.md). Check `environment.txt` f
 
 Every limitation discovered is recorded here.
 
-- **ARM64 is cross-compiled, not run.** (Unchanged in 0.2-dev.) The aarch64 ELF links (Zig 0.13.0 as linker), but no instruction of it has executed. Any claim about ARM64 or Raspberry Pi behaviour would be a guess. `qemu-user` was not installed; the hosted ARM64 job in `.github/workflows/ci.yml` would run the tests natively but has never run.
-- **The only fast machine tested is a very fast desktop CPU.** Results do not predict a Raspberry Pi Zero 2 W or other low-power hardware (*hypothesis*: they will be much slower; unmeasured).
+- **ARM64 headless is verified; the windowed path is not.** No windowed run was done on the device, so window creation, presentation, keyboard, mouse, resize and focus have never run on ARM (cost of presentation on that device is unknown). The cross-built aarch64 binary (Zig as linker) was not the one measured: the Pi build was native. `qemu-user` was not installed; the hosted ARM64 job in `.github/workflows/ci.yml` would run the tests natively but has never run.
+- **One low-power device only.** The Raspberry Pi Zero 2 W was measured; other ARM boards and old x86 machines were not, and the desktop numbers do not predict them.
 - **Presentation** goes through X11 only (`minifb`); the Wayland feature and other OSes are unverified.
 - The windowed test ran against **Xvfb** (no GPU, no compositor, shared-memory X). Real displays, vsync and window managers were not exercised.
 - Keyboard, mouse, size and focus are polled once per frame; a key pressed and released between two polls is missed. There are no queued events.

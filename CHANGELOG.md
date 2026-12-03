@@ -17,7 +17,8 @@ Based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versioning wi
 
 ### Verified (x86_64 only)
 - 98 tests pass (1 ignored); fmt, clippy `-D warnings` (all features), deny, machete clean. Throughput within noise of the 0.1 baseline (BENCHMARKS.md); 0 allocations per frame in the workload scenario. Windowed test on a virtual display (Xvfb + openbox): click, resize, focus loss/regain, Esc.
-- **Not verified:** any execution on ARM64 or Raspberry Pi; physical X session; Wayland.
+- Raspberry Pi Zero 2 W (aarch64, 2026-12-03, commit `a8580f2`): native build, 98 tests pass, benchmark protocol 3 x 5 runs headless (median 742.5 / 222.9 / 16.6 FPS), renderer output hashes identical to x86_64. See BENCHMARKS.md.
+- **Not verified:** windowed demo, input and events on ARM64; `alloc-stats` on ARM64; a physical X session; Wayland.
 
 ### Added
 - PRD v1.0 and foundational documentation (2026-12-02): README, Social Contract, governance, security, architecture, initial ADRs, benchmark methodology, empty compatibility matrix, guides and glossary.

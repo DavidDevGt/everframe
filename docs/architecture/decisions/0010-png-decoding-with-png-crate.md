@@ -25,4 +25,4 @@ Use option 1, isolated in `everframe-assets` (`decode_png`, `ImageStore`). The p
 - Follow-up: fuzz `decode_png` (`<TBD>`); measure decode time and peak RSS on the reference device.
 
 ## Validation
-`crates/everframe-assets/tests/images.rs` (valid formats, corrupt/truncated/oversized files, store semantics). ARM64: compiled only; decode execution on ARM is pending hardware.
+`crates/everframe-assets/tests/images.rs` (valid formats, corrupt/truncated/oversized files, store semantics). ARM64: the asset tests (including all decode cases) pass natively on a Raspberry Pi Zero 2 W, 2026-12-03; decode time and peak memory on the device remain unmeasured.

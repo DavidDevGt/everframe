@@ -53,7 +53,7 @@ Direct third-party dependencies: **two** at run time (`minifb` in `everframe-pla
 - Transitive dependencies added (normal build): `bitflags` 2.13.2, `crc32fast` 1.5.6 (+ `cfg-if`), `fdeflate` 0.3.7 (+ `simd-adler32`), `flate2` 1.1.11 (+ `miniz_oxide` 0.9.1 and `adler2`), and `miniz_oxide` 0.8.9 directly, so two `miniz_oxide` versions coexist. `zlib-rs` appears in `Cargo.lock` only because `flate2` declares it optionally; it is not compiled.
 - Impact on binary size / build time: stripped x86_64 demo binary 637,656 → 1,162,312 bytes (measured; includes all other 0.2 changes, not only `png`). Build time not measured.
 - Memory: the decoder is configured with a byte limit; `everframe-assets` checks the header against `Limits` (4096 per side, 4 Mpixel, 16 MiB file) before allocating; transient decode buffer is one raw frame plus the final `u32` pixels. Not measured on ARM.
-- Verified on ARM64: **cross-compiled only**; not executed.
+- Verified on ARM64: built natively and the asset tests pass on a Raspberry Pi Zero 2 W (2026-12-03); decode time and memory on the device were not measured separately.
 - Plan if it stops being maintained: the public API (`decode_png`, `ImageStore`) hides the crate; swap the decoder inside `image.rs`.
 
 ## Dependencies in 0.1

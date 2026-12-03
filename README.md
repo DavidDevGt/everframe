@@ -31,7 +31,7 @@ Details in the [Social Contract](SOCIAL_CONTRACT.md) and the [PRD](docs/product/
 
 ## Platforms
 
-Support is declared only when a build **and** a functional test exist. Today: Linux x86_64 is built and functionally tested (under a virtual X server); Linux ARM64 is cross-compiled but **never executed**. See [docs/compatibility/](docs/compatibility/README.md).
+Support is declared only when a build **and** a functional test exist. Today: Linux x86_64 is built and functionally tested (under a virtual X server); Linux ARM64 (Raspberry Pi Zero 2 W) is built, tested and benchmarked headless, but the windowed demo has **not** been run there. See [docs/compatibility/](docs/compatibility/README.md).
 
 ## Try it: "Everframe — The First World"
 
@@ -57,7 +57,7 @@ cargo run --release -p first-world -- --help
 
 ### 0.2 "Real Hardware" (in progress)
 
-Added on the working branch: PNG loading with limits and a shared, reference-counted `ImageStore`; mouse, resize, focus and close handling; JSON benchmark results with commit, peak RSS and allocation counters; compatibility matrix with distinct states. **Not done: running on a physical ARM64 device (Raspberry Pi Zero 2 W)**; ARM64 is still only cross-compiled. 0.2 is not complete until that is done; see [mvp.md](docs/product/mvp.md#everframe-runtime-02--real-hardware-in-progress).
+Added on the working branch: PNG loading with limits and a shared, reference-counted `ImageStore`; mouse, resize, focus and close handling; JSON benchmark results with commit, peak RSS and allocation counters; compatibility matrix with distinct states. On a Raspberry Pi Zero 2 W (2026-12-03) the project builds natively, its 98 tests pass, the headless benchmark runs (about 743 / 223 / 17 FPS in baseline / workload / stress at 320x180, without presentation) and rendered images are bit-identical to x86_64. **Not done: the interactive demo (window, input, events) on the device.** 0.2 is not complete until that is done; see [mvp.md](docs/product/mvp.md#everframe-runtime-02--real-hardware-in-progress).
 
 ### Implemented in 0.1
 
@@ -65,7 +65,7 @@ Own framebuffer (`0xAARRGGBB`, [ADR-0008](docs/architecture/decisions/0008-frame
 
 ### Not implemented yet
 
-Audio · gamepad (not available through `minifb`) · touch · image formats other than PNG · SIMD or multithreading (none was justified by a measurement) · dirty rectangles · render-command layer ([ADR-0007](docs/architecture/decisions/0007-render-commands.md)) · Windows/macOS/Android · execution on ARM64 hardware.
+Audio · gamepad (not available through `minifb`) · touch · image formats other than PNG · SIMD or multithreading (none was justified by a measurement) · dirty rectangles · render-command layer ([ADR-0007](docs/architecture/decisions/0007-render-commands.md)) · Windows/macOS/Android · the windowed demo on ARM64 hardware.
 
 ## Documentation
 

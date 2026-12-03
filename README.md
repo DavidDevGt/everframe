@@ -31,7 +31,7 @@ Details in the [Social Contract](SOCIAL_CONTRACT.md) and the [PRD](docs/product/
 
 ## Platforms
 
-Support is declared only when a build **and** a functional test exist. Today: Linux x86_64 is built and functionally tested (under a virtual X server); Linux ARM64 (Raspberry Pi Zero 2 W) is built, tested and benchmarked headless, but the windowed demo has **not** been run there. See [docs/compatibility/](docs/compatibility/README.md).
+Support is declared only when a build **and** a functional test exist. Today: Linux x86_64 is built and functionally tested (under a virtual X server); Linux ARM64 (Raspberry Pi Zero 2 W) is built, tested, benchmarked headless and functionally verified on a virtual display; a physical display has not been used. See [docs/compatibility/](docs/compatibility/README.md).
 
 ## Try it: "Everframe — The First World"
 
@@ -57,7 +57,7 @@ cargo run --release -p first-world -- --help
 
 ### 0.2 "Real Hardware" (in progress)
 
-Added on the working branch: PNG loading with limits and a shared, reference-counted `ImageStore`; mouse, resize, focus and close handling; JSON benchmark results with commit, peak RSS and allocation counters; compatibility matrix with distinct states. On a Raspberry Pi Zero 2 W (2026-12-03) the project builds natively, its 98 tests pass, the headless benchmark runs (about 743 / 223 / 17 FPS in baseline / workload / stress at 320x180, without presentation) and rendered images are bit-identical to x86_64. **Not done: the interactive demo (window, input, events) on the device.** 0.2 is not complete until that is done; see [mvp.md](docs/product/mvp.md#everframe-runtime-02--real-hardware-in-progress).
+Added on the working branch: PNG loading with limits and a shared, reference-counted `ImageStore`; mouse, resize, focus and close handling; JSON benchmark results with commit, peak RSS and allocation counters; compatibility matrix with distinct states. On a Raspberry Pi Zero 2 W (2026-12-03) the project builds natively, its 98 tests pass, the headless benchmark runs (about 743 / 223 / 17 FPS in baseline / workload / stress at 320x180, without presentation) and rendered images are bit-identical to x86_64. The windowed demo, mouse, resize and focus also pass on the Pi, **against a virtual display (Xvfb) only**; no physical display and no presentation cost measured yet. 0.2 stays open until that is decided; see [mvp.md](docs/product/mvp.md#everframe-runtime-02--real-hardware-in-progress).
 
 ### Implemented in 0.1
 

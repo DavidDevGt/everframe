@@ -1,6 +1,6 @@
 # Everframe
 
-CPU-first 2D runtime in Rust (working name). **Current state: documentation plus a working 0.1 prototype and 0.2-dev work in progress (5 crates + `examples/first-world`: software renderer, fixed-timestep loop, `minifb` window, PNG assets, mouse/window events, demo and JSON benchmark harness). Unreleased; ARM64 built, tested and benchmarked headless on a Raspberry Pi Zero 2 W (windowed demo on ARM not yet run).** Source of truth: `docs/product/PRD.md`.
+CPU-first 2D runtime in Rust (working name). **Current state: documentation plus a working 0.1 prototype and 0.2-dev work in progress (5 crates + `examples/first-world`: software renderer, fixed-timestep loop, `minifb` window, PNG assets, mouse/window events, demo and JSON benchmark harness). Unreleased; ARM64 built, tested and benchmarked headless on a Raspberry Pi Zero 2 W (windowed demo verified on ARM only on a virtual display).** Source of truth: `docs/product/PRD.md`.
 
 ## Non-negotiable principles
 - CPU-first: software renderer is the reference backend; GPU is optional, never a core requirement.
